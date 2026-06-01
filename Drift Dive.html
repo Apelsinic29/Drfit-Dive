@@ -1,0 +1,2670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  /* ── Google Fonts: nautical / carved display font ─────── */
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Pirata+One&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a1628;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'Cinzel Decorative', 'Rye', Georgia, serif;
+    overflow: hidden;
+  }
+
+  /* ── Canvas responsive scaling ─────────────────────────── */
+  canvas { display: block; image-rendering: pixelated; touch-action: none; width:100%; height:100%; object-fit:contain; }
+
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center;
+    pointer-events: none;
+  }
+  .screen { display: none; flex-direction: column; gap: 14px; pointer-events: auto; }
+  .screen.active { display: flex; }
+
+  /* ── Ship-plank button base ─────────────────────────────── */
+  @keyframes sigh {
+    0%,100% { transform: rotate(0.0deg) translateY(0);   filter: brightness(1);    }
+    33%     { transform: rotate(-0.35deg) translateY(-1px); filter: brightness(0.93); }
+    66%     { transform: rotate(+0.25deg) translateY(+1px); filter: brightness(1.06); }
+  }
+
+  /* ── Ship-plank button ─────────────────────────────────── */
+  /* Wood plank look: plank face gradient (horizontal grain),
+     dark weathered edges,
+     rusted-bolt dummy heads on each side via ::before / ::after */
+  button {
+    --btn-min:  52px;   /* ≥48px touch target           */
+
+    position: relative;
+    display:  inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    /* sizing  */
+    min-height:  var(--btn-min);
+    padding: 12px 30px;
+
+    /* text   */
+    font-family: 'Cinzel Decorative', 'Rye', Georgia, serif;
+    font-weight: 700;
+    font-size:   19px;
+    line-height: 1.1;
+    text-transform: uppercase;
+    color: #c8a020;
+    letter-spacing: 3px;
+
+    /* plank background */
+    background:
+      /* — rust dot pair (top-left & bottom-right, two rows) — */
+        radial-gradient(ellipse 7px 7px at 7px  7px, #8b3a0a 55%, transparent 60%),
+        radial-gradient(ellipse 7px 7px at 7px  7px, rgba(0,0,0,.35) 38%, transparent 55%),
+        radial-gradient(ellipse 7px 7px at calc(100% - 7px) calc(100% - 7px), #8b3a0a 55%, transparent 60%),
+        radial-gradient(ellipse 7px 7px at calc(100% - 7px) calc(100% - 7px), rgba(0,0,0,.35) 38%, transparent 55%),
+        /* — plank face: horizontal wood grain — */
+        repeating-linear-gradient(
+          180deg,
+          #7a5018 0px,   #864e1c 3px,
+          #8b5630 5px,   #7a5018 8px,
+          #6b4414 8px,   #7a5018 13px,
+          #8b5e2e 13px,  #7a5018 18px,
+          #693e12 18px,  #7a5018 22px
+        ),
+        /* — dark weathered edges — */
+        linear-gradient(180deg,
+          #3d2600 0%,  #4e3200 8%,
+          #5e3e00 22%, #4e3200 35%,
+          #3d2600 65%, #2e1900 82%,
+          #1a0e00 100%
+        );
+    background-color: #4e3200;
+
+    border: none;
+    border-radius: 3px;
+
+    /* carved / chipped lettering */
+    color:  #d4a820;
+    text-shadow:
+      /* highlight edge — top-left */
+      0 -1px 0   rgba(255,210,60,.60),
+        -1px 0 0 rgba(255,210,60,.22),
+      /* shadow chip — bottom-right */
+        +1px +1px 1px rgba(0,0,0,.85),
+        +2px +2px 1px rgba(0,0,0,.60),
+        0  +3px 3px  rgba(0,0,0,.40);
+
+    box-shadow:
+      /* plank face outer shadow */
+      0  5px 10px rgba(0,0,0,.65),
+      0  2px 5px  rgba(0,0,0,.50),
+      /* under-plank drop shadow */
+        2px  4px 0  #2a1800,
+        3px  5px 0  #1e1000,
+        4px  8px 20px rgba(0,0,0,.80),
+      /* wood-warpage left-right jitter */
+        -1px 0 0 #6b4414,
+        +1px 0 0 #6b4414;
+
+    cursor:          pointer;
+    touch-action:    manipulation;  /* no zoom on double-tap */
+    animation:       sigh  2.8s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 0.20s);
+
+    /* allow wider buttons on large screens */
+    min-width: 200px;
+  }
+  /* stagger look: second button slightly offset animation */
+  button:nth-child(2) { --i: 1; }
+  button:nth-child(3) { --i: 2; }
+
+  button:hover {
+    filter: brightness(1.18) saturate(1.2);
+    transform: scale(1.025);
+    box-shadow:
+      0  7px 14px rgba(0,0,0,.70),
+        3px  5px 0  #2a1800,
+        4px  8px 22px rgba(0,0,0,.85),
+        -2px 0 0 #7a5018,
+        +2px 0 0 #7a5018,
+        0  0 18px rgba(180,120,0,.35);
+  }
+  button:active { transform: scale(0.97); }
+
+  /* after click glow (pressed-in carved) */
+  button:active, button.pressed {
+    box-shadow:
+      inset 0 1px 4px rgba(0,0,0,.75),
+        0  2px 5px  rgba(0,0,0,.55),
+        -1px 0 0 #5e3e00,
+        +1px 0 0 #5e3e00,
+        0  1px 0 #3d2600;
+    transform: translateY(2px) scale(0.97);
+  }
+
+  h1 { font-size: 38px; color: #c8a020; text-shadow:
+       0 0 14px #5e3a00,
+       0 0 28px #3d2200,
+       0  3px 4px rgba(0,0,0,.90),
+       0  5px 6px rgba(0,0,0,.60);
+       letter-spacing: 6px; text-transform: uppercase; }
+  h2 { font-size: 26px; color: #f4d03f; text-shadow: 0 0 10px #8e6e00; }
+  p  { color: #c8e6f5; font-size: 15px; line-height: 1.5;
+       text-shadow: 0 1px 4px rgba(0,0,0,.85); }
+  input {
+    padding: 12px 16px; font-size: 18px; border: 2px solid #5e3a00;
+    background: #1a0e00; color: #c8a020; text-align: center;
+    font-family: 'Cinzel Decorative', 'Rye', Georgia, serif;
+    width: 220px; outline: none;
+    border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.55), inset 0 1px 3px rgba(0,0,0,.45);
+  }
+  input:focus { border-color: #c8a020; box-shadow: 0 0 12px rgba(200,160,0,.35); }
+  .score-display { font-size: 28px; color: #c8a020; letter-spacing: 2px;
+                   text-shadow: 0 0 10px rgba(200,160,0,.45); }
+  .leaderboard { max-width: 400px; }
+  .lb-row { display: flex; justify-content: space-between; padding: 4px 12px; color: #c8e6f5; font-size: 15px;
+            text-shadow: 0 1px 3px rgba(0,0,0,.80); }
+  .lb-row:nth-child(1) { color: #c8a020; }
+  .lb-row:nth-child(2) { color: #d0d0d0; }
+  .lb-row:nth-child(3) { color: #cd7f32; }
+
+  
+  /* ── Wetsuit palette swatches (5 colour variants) ─────────── */
+  .wetsuit-label {
+    color: #c8a020;
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    text-align: center;
+    margin-top: 6px;
+    font-family: 'Cinzel Decorative', Georgia, serif;
+  }
+  .swatch-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+  }
+  /* wetsuit-swatch inherits from 'button', so we MUST reset
+     min-width / padding / min-height inherited from button rule   */
+  .wetsuit-swatch {
+    width: 44px; height: 44px;
+    aspect-ratio: 1 / 1;
+    min-width: 0;  /* override button min-width:200px */
+    padding: 0;    /* override button padding:12px 30px */
+    min-height: unset;
+    border-radius: 50%;
+    border: 3px solid #3d2600;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s, width 0.12s, height 0.12s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wetsuit-swatch:hover {
+    transform: scale(1.15);
+    border-color: #d4a820;
+  }
+  .wetsuit-swatch.set {
+    transform: scale(1.40);
+    border-color: #FFD700;
+    box-shadow: 0 0 18px rgba(255,215,0,.95);
+  }
+  /* Cancel button animation / sigh wobble on swatches */
+  .wetsuit-swatch { animation: none !important; }
+  /* Cancel any scroll-into-view shock:
+     opens console only via j/k/Space to jump gamepad pages (no pause). */
+
+</style>
+</head>
+<body>
+<div id="gameContainer" style="
+  position:relative;
+  border:3px solid #4e3200;
+  box-shadow:0 0 40px rgba(0,0,0,.55);
+  width:min(100vw,800px);
+  height:auto;
+  max-height:100vh;
+"><canvas id="gameCanvas" width="800" height="500"></canvas>
+  <div id="overlay">
+    <div class="screen active" id="menuScreen">
+      <h1>Drift Dive</h1>
+      <p>⬆ SPACE / J → swim up  &nbsp;|&nbsp;  ⬇ K → dive down</p>
+      <p>Dodge jellyfish · rocks · anemones · Collect coins</p>
+      
+<p class="wetsuit-label">Choose your wetsuit</p>
+      <div class="swatch-row">
+        <button class="wetsuit-swatch set" data-pal="0" title="Ocean Veil"
+          style="background:#2E86C1;"></button>
+        <button class="wetsuit-swatch" data-pal="1" title="Gilded Radiance"
+          style="background:#FFDC35;"></button>
+        <button class="wetsuit-swatch" data-pal="2" title="Abyssal Night"
+          style="background:#0A0A0F;"></button>
+        <button class="wetsuit-swatch" data-pal="3" title="Crimson Tide"
+          style="background:#8E0000;"></button>
+        <button class="wetsuit-swatch" data-pal="4" title="Seafoam Surge"
+          style="background:#196F3D;"></button>
+       <button class="wetsuit-swatch" data-pal="5" title="Alabaster Pearl"
+         style="background:#F5F0E8;"></button>
+        <button class="wetsuit-swatch" data-pal="6" title="?"
+          style="background:#AAAAAA;">?</button>
+      </div>
+
+      <button id="startBtn">🌊  DIVE IN</button>
+      <button id="leaderboardMenuBtn">🏆  Leaderboard</button>
+    </div>
+    <div class="screen" id="introScreen"></div>
+    <div class="screen" id="gameOverScreen">
+      <h1>GAME OVER</h1>
+      <div class="score-display">Coins: <span id="finalScore">0</span></div>
+      <p>Enter your name for the leaderboard:</p>
+      <input id="nameInput" type="text" maxlength="12" placeholder="Diver name…">
+      <button id="submitScoreBtn">SUBMIT</button>
+    </div>
+    <div class="screen" id="leaderboardScreen">
+      <h2>🏆 Top Divers</h2>
+      <div class="leaderboard" id="leaderboardList"></div>
+      <button id="menuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+
+// ═══════════════════════════════════════════════════
+//  DRIFT DIVE  —  Diver Endless Runner
+// ═══════════════════════════════════════════════════
+window.addEventListener('error', function(e) {
+  console.error('[FATAL ERROR]', e.message, 'at', e.filename + ':' + e.lineno);
+});
+window.addEventListener('unhandledrejection', function(e) {
+  console.error('[UNHANDLED REJECTION]', e.reason);
+});
+
+// ═══════════════════════════════════════════════════
+//  DRIFT DIVE  —  Diver Endless Runner
+//  Single HTML file — open in any browser
+// ═══════════════════════════════════════════════════
+
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+// ── State machine ───────────────────────────────
+// ── State machine ────────────────────────────────────────────────
+// MENU / INTRO / PLAYING / GAMEOVER / LEADERBOARD / LOCK
+const ST = { MENU:0, INTRO:1, PLAYING:2, GAMEOVER:3, LEADERBOARD:4, LOCK:5 };
+let state = ST.MENU;
+// ════════════════════════════════════════════════════════════════════════
+//  WINDOW / SPAWN FIX — cheon's shadow charge
+// ════════════════════════════════════════════════════════════════════════
+let frame = 0;
+let lockStartTime  = 0;   // performance.now() timestamp when ST.LOCK is entered
+let _lockDone      = false; // guards _endLockDeferred to fire once
+
+// ── Treasure-chest lock-sequence constants ──────────────────────────
+const LOCK_CHEST_MS    = 3500;   // total chest-open animation (ms)
+const CHESTSLIDE_FRAMES= 94;     // frames before opening animation starts (1.57 s @ 60 fps)
+
+// ── Const ───────────────────────────────────────
+const SCALE        = 2;
+const MOVE_SPEED   = 6.8;      // pixels/frame per key press (direct position change)
+const BASE_SPEED   = 3.2;
+const GROUND_Y     = H - 55;   // top of ocean floor
+const SPAWN_MIN    = 70;
+const SPAWN_MAX    = 170;
+// ── Physics ────────────────────────────────────
+const GRAVITY     = 0.44;  // downward pull per frame
+const JUMP_FORCE  = -7.5;  // instantaneous upward velocity on jump key
+const CURR_GRAV   = 0.07;  // slow current pulling diver downward
+
+// ── Distance / Zones ────────────────────────────────
+// internal pixels per displayed metre — tune to feel right
+const M_PER_PX   = 0.10;       // 100 px → 10 m
+const ZONE_DIST   = 1000;     // metres per biome (10 levels × 1 000 m = 10 km)
+const ZONE_PX     = ZONE_DIST / M_PER_PX;   // = 10 000 px per biome
+
+// ── Zone colour palettes ─────────────────────────────
+// Each zone inherits the diver/composite colours; only environment colours change.
+const ZONE_COLORS = [
+  {       // Zone 0 — Reef Shallows  (0–1000 m)
+    deep:'#0a1628', ocean:'#1a6b5a', surface:'#2ecc71',
+    tank2:'#1a3a25', tank2Light:'#256342', rippAlpha:0.072, rayTint:'138,205,235',
+    auraH:155, auraS:50, auraL:22, seaweedHueBase:100,
+    label:'REEF SHALLOWS', bgStars:true,
+  },
+  {       // Zone 1 — Kelp Forest    (1000–2000 m)
+    deep:'#061a12', ocean:'#0d3d1e', surface:'#1a8c40',
+    tank2:'#0f2d18', tank2Light:'#1a5c2e', rippAlpha:0.060, rayTint:'180,230,195',
+    auraH:145, auraS:65, auraL:18, seaweedHueBase:80,
+    label:'KELP FOREST', bgStars:true,
+  },
+  {       // Zone 2 — Bioluminescence Abyss  (2000–3000 m)
+    deep:'#0a0830', ocean:'#1a1060', surface:'#3a1a90',
+    tank2:'#1a1540', tank2Light:'#2520a0', rippAlpha:0.075, rayTint:'220,180,255',
+    auraH:280, auraS:80, auraL:30, seaweedHueBase:210,
+    label:'BIO ABYSS', bgStars:true,
+  },
+  {       // Zone 3 — Thermal Vent Field  (3000–4000 m)
+    deep:'#1a0e05', ocean:'#3d1a08', surface:'#6b220a',
+    tank2:'#2d1408', tank2Light:'#6b2a10', rippAlpha:0.058, rayTint:'255,180,100',
+    auraH:25, auraS:90, auraL:35, seaweedHueBase:20,
+    label:'THERMAL VENTS', bgStars:false,
+  },
+  {       // Zone 4 — Midnight Trench  (4000–5000 m)
+    deep:'#04040e', ocean:'#0a0a2e', surface:'#101050',
+    tank2:'#080818', tank2Light:'#121240', rippAlpha:0.050, rayTint:'120,150,240',
+    auraH:220, auraS:60, auraL:12, seaweedHueBase:230,
+    label:'MIDNIGHT TRENCH', bgStars:true,
+  },
+  {       // Zone 5 — Abyssal Canyon    (5000–6000 m)
+    deep:'#050508', ocean:'#0c0c20', surface:'#181845',
+    tank2:'#0a0b1f', tank2Light:'#12123a', rippAlpha:0.045, rayTint:'100,140,255',
+    auraH:250, auraS:60, auraL:10, seaweedHueBase:250,
+    label:'ABYSSAL CANYON', bgStars:true,
+  },
+  {       // Zone 6 — Oceanic Trench    (6000–7000 m)
+    deep:'#06060a', ocean:'#0d0d1a', surface:'#15152e',
+    tank2:'#0b0c14', tank2Light:'#141426', rippAlpha:0.040, rayTint:'130,160,220',
+    auraH:240, auraS:40, auraL:10, seaweedHueBase:240,
+    label:'OCEANIC TRENCH', bgStars:true,
+  },
+  {       // Zone 7 — Volcanic Ridge    (7000–8000 m)
+    deep:'#120608', ocean:'#2a0e0e', surface:'#4a1a1a',
+    tank2:'#1a0808', tank2Light:'#3a1212', rippAlpha:0.038, rayTint:'220,100,80',
+    auraH:12, auraS:85, auraL:25, seaweedHueBase:350,
+    label:'VOLCANIC RIDGE', bgStars:false,
+  },
+  {       // Zone 8 — Hadal Plain        (8000–9000 m)
+    deep:'#020208', ocean:'#070719', surface:'#0e0e30',
+    tank2:'#050518', tank2Light:'#0a0a25', rippAlpha:0.035, rayTint:'180,180,255',
+    auraH:260, auraS:50, auraL:8, seaweedHueBase:260,
+    label:'HADAL PLAIN', bgStars:true,
+  },
+  {       // Zone 9 — Midnight Abyss    (9000–10 000 m)
+    deep:'#010104', ocean:'#060612', surface:'#0c0c22',
+    tank2:'#030310', tank2Light:'#050520', rippAlpha:0.030, rayTint:'160,180,240',
+    auraH:270, auraS:60, auraL:7, seaweedHueBase:270,
+    label:'MIDNIGHT ABYSS', bgStars:true,
+  },
+];
+
+// one zone per 1000 m; index advances on entering the band
+const ZONES = ZONE_COLORS.map((_, i) => ({
+  idx   : i,
+  atM   : i * ZONE_DIST,           // zone starts at this metre mark
+  endM  : (i + 1) * ZONE_DIST,     // zone ends here
+  col   : ZONE_COLORS[i],
+  label : ZONE_COLORS[i].label,
+}));
+
+// ── Palette ─────────────────────────────────────
+const P = {
+  // diver
+  skin:'#f5cba7', suit1:'#1a5276', suit2:'#154360',
+  tank1:'#2c3e50',  tank2:'#1a252f', glass:'#85c1e9',
+  // environment
+  deep:'#0a1628', ocean:'#0d2847', surface:'#1a3a5c',   // overridden per-zone at runtime
+  // coins
+  coinA:'#f9e79f', coinB:'#f1c40f', coinC:'#b7950b',
+  // gems — static RGB, cannot be overwritten per-zone
+  diamondA:'#2c82e0', diamondB:'#6ab5f0', diamondC:'#1a5690',    // blue diamond   (Level 2+)
+  crystalA:'#8e44ad', crystalB:'#bb8fce', crystalC:'#6c3483',     // purple crystal   (Level 4+)
+  rubyA:'#c0392b',  rubyB:'#e74c3c',  rubyC:'#7b241c',            // red ruby          (Level 6+)
+  emeraldA:'#1a8c49', emeraldB:'#2ecc71', emeraldC:'#0e6650',     // green emerald    (Level 8+)
+  // treasure chest palette
+  chestEdge:'#8B4513', chestFace:'#D2691E', chestGold:'#FFD700', chestDark:'#5C2E0A',
+  // UI
+  white:'#f4f6f7', gold:'#f4d03f', red:'#e74c3c',
+  // orb — depth aura above the diver (per-zone tint)
+  orbHue:185, orbSat:75, orbLit:78,
+};
+
+// ── Pixel sprite helpers ─────────────────────────
+// sprites: array of hex-nibble strings (0=transparent)
+// pal: hex-nibble → CSS colour map
+
+function drawSprite(spr, x, y, scale, pal) {
+  for (let r = 0; r < spr.length; r++) {
+    for (let c = 0; c < spr[r].length; c++) {
+      const char = spr[r][c];
+      if (char === '0') continue;           // transparent
+      const n = parseInt(char, 16);
+      let col = pal[char] || pal[n];
+      if (!col) continue;                   // unknown nibble → skip silently
+      ctx.fillStyle = col;
+      ctx.fillRect(
+        Math.round(x + c * scale),
+        Math.round(y + r * scale),
+        scale, scale
+      );
+    }
+  }
+}
+
+function drawRect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x,y,w,h); }
+
+// ── Sprite bounding-box helper ─────────────────────
+// Returns the true max row length across the entire sprite array.
+function sprMaxLen(spr) { return Math.max(0, ...spr.map(r => r.length)); }
+
+// ═════════════════════════════════════════════════════
+//  ZONE / TUNNEL HELPERS
+// ═════════════════════════════════════════════════════
+
+// Apply zone colours to the shared palette and global orb hue/sat vars
+function applyZoneColors(zc) {
+  P.deep    = zc.deep;
+  P.ocean   = zc.ocean;
+  P.surface = zc.surface;
+  P.tank2   = zc.tank2;
+  P.orbHue  = zc.auraH;
+  P.orbSat  = zc.auraS;
+  P.orbLit  = zc.auraL;
+}
+
+// Dark horizontal band — drawn *under* obstacles/coins/player
+//   alpha: 0 = invisible  0.60 = fully opaque
+function drawTunnelBand(alpha) {
+  if (alpha <= 0) return;
+  const bandH = H * 0.34;
+  const bandY = (H - bandH) / 2;
+  ctx.fillStyle = `rgba(4,4,12,${alpha * 0.80})`;
+  ctx.fillRect(0, bandY, W, bandH);
+  // light seam lines at band edges
+  ctx.fillStyle = `rgba(255,255,255,${alpha * 0.12})`;
+  ctx.fillRect(0, bandY, W, 2);
+  ctx.fillRect(0, bandY + bandH - 2, W, 2);
+}
+
+let zoneFlash = 0;   // 0–1: white flash mask (drawn before band)
+let zoneHold  = 0;   // 0–1: hold phase band (fades out after peak)
+
+function drawZoneFlash() {
+  if (zoneFlash <= 0 && zoneHold <= 0) return;
+  if (zoneFlash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${zoneFlash * 0.70})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (zoneHold > 0) {
+    drawTunnelBand(zoneHold * 0.65);
+  }
+}
+
+// HUD: current zone + metres display
+// ═══════════════════════════════════════════════════
+//  AUDIO — Arcade step sequencer   (120 BPM · 8-step patterns)
+// ═══════════════════════════════════════════════════
+const BPM   = 120;              // 8-step bars repeat every 4 s — pace matches swim speed
+const SPD   = 60 / BPM;        // step duration in seconds (0.5 s = 15 frames at 30 fps, 30 frames at 60 fps)
+const SEQ_PATTERN_LEN = 8;     // 8 steps = 2 bars at 4/4 + 4/4
+let  seqHead   = 0;             // current beat 0…SEQ_PATTERN_LEN-1
+let  seqZone   = -1;            // zoneIdx we just scheduled for
+let  seqNextT  = 0;             // wall-time of next step
+
+// ── wave synth ──────────────────────────────────────────────────────────────
+//  freq(Hz) · dur(s) · vol(0-1) · type('sine'|'triangle'|'square')
+function playNote(freq, dur, vol = 1.0, type = 'triangle', dest = null) {
+  if (!audioCtx) return;
+  const ctx   = audioCtx;
+  const destN = dest || ctx.destination;
+  const osc   = ctx.createOscillator();
+  const gain  = ctx.createGain();
+  const now   = ctx.currentTime;
+  osc.type = type;
+  osc.frequency.value  = freq;
+  osc.frequency.setValueAtTime(freq, now);
+  osc.detune.value     = (Math.random() - 0.5) * 40;
+  // quick attack + soft release
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(Math.max(0, vol) * 0.28, now + dur * 0.15);
+  gain.gain.setValueAtTime(Math.max(0, vol) * 0.28, now + dur * 0.60);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  osc.connect(gain);
+  gain.connect(destN);
+  osc.start(now);
+  osc.stop(now + dur + 0.1);
+}
+
+// ── Drum: noise hi-hat + soft kick ─────────────────────────────────────────
+function playHihat(dur, vol) {
+  if (!audioCtx) return;
+  const ctx = audioCtx;
+  const t   = ctx.currentTime;
+  const nBuf= ctx.createBuffer(1, 4096, ctx.sampleRate);
+  const d   = nBuf.getChannelData(0);
+  for (let i=0;i<4096;i++) d[i] = Math.random()*2-1;
+  const src  = ctx.createBufferSource(); src.buffer = nBuf;
+  const filt = ctx.createBiquadFilter();  filt.type='highpass'; filt.frequency.value=9000; filt.Q.value=2;
+  const g = ctx.createGain();
+  const vol_clamped = Math.min(0.42, Math.max(0, vol||0.18));
+  g.gain.setValueAtTime(vol_clamped, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filt); filt.connect(g); g.connect(ctx.destination);
+  src.start(t); src.stop(t + dur * 0.6);
+}
+function playKick(dur) {
+  if (!audioCtx) return;
+  const ctx = audioCtx;
+  const t   = ctx.currentTime;
+  const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.setValueAtTime(150,t);
+  osc.frequency.exponentialRampToValueAtTime(50, t + dur * 0.55);
+  const g   = ctx.createGain();
+  g.gain.setValueAtTime(0.45, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.7);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(t); osc.stop(t + dur * 0.8);
+}
+
+// ── Pattern data ─────────────────────────────────────────────────────────────
+// Two-row 8-note sequences: [root, third/fifth, octave, ...]
+//  1 in list = rest; 0+ is midi note root relative to zone root octave (44= A2)
+const ZONE_PATTERNS = [
+  // Zone 0  — Reef Shallows (A major, 44)
+  [  44,57,  0,59,  0,52,  0, 0,  44,57,  0,59,  0,59,  0, 0],
+  // Zone 1  — Kelp Forest (D major, 50)
+  [  50,62,  0,64,  0,57,  0, 0,  50,62,  0,64,  0,64,  0, 0],
+  // Zone 2  — Biolum Abyss (E major, 52)
+  [  52,64,  0,66,  0,59,  0, 0,  52,64,  0,66,  0,66,  0, 0],
+  // Zone 3  — Volcanic Field (F#Phrygian/dom, 54)
+  [  54,66,  0,68,  0,61,  0, 0,  54,66,  0,68,  0,68,  0, 0],
+  // Zone 4  — Crystal Wastes (Bb major, 46)
+  [  46,58,  0,60,  0,53,  0, 0,  46,58,  0,60,  0,60,  0, 0],
+  // Zone 5  — Midnight Channel (Eb major, 51)
+  [  51,63,  0,65,  0,58,  0, 0,  51,63,  0,65,  0,65,  0, 0],
+  // Zone 6  — Urchin Reach (G major, 55)
+  [  55,67,  0,69,  0,62,  0, 0,  55,67,  0,69,  0,69,  0, 0],
+  // Zone 7  — Ruby Cascade (C major, 48)
+  [  48,60,  0,62,  0,55,  0, 0,  48,60,  0,62,  0,62,  0, 0],
+  // Zone 8  — Crystal Fields (A Dorian, 57→A)
+  [  57,69,  0,71,  0,64,  0, 0,  57,69,  0,71,  0,71,  0, 0],
+  // Zone 9  — Abyss Core (B diminished, 59→B minor)
+  [  59,71,  0,73,  0,66,  0, 0,  59,71,  0,73,  0,73,  0, 0],
+];
+
+const ZONE_ROOT = [44,50,52,54,46,51,55,48,57,59];   // zone root midi (A2..B2)
+
+// 0/1: play note on steps 0/1…outer markers (0=rest, 1=note, 2=note+octave)
+const ZONE_BEAT = [
+  // Zone 0    1    2    3    4    5    6    7
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+  [ 1,   0,   1,   0,   1,   0,   0,   0,   1,   0,   1,   0,   1,   0,   0,   0 ],
+];
+
+// Kick on beats 0 + 4  ·  ch16 hat
+const ZONE_DRUMS = [
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],   // silent kick (just hihat/pulse)
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+];
+
+// midi note → Hz converter (pick recent Hz)
+function midi2hz(n) {
+  return 440 * Math.pow(2, (n - 69) / 12);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Arcade music — 120 BPM · 16-step patterns · 2-bar loops per zone
+// ═══════════════════════════════════════════════════════════════════════════
+async function startMusic() {
+  if (!musicOn || audioCtx) return;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    await audioCtx.resume();
+    scheduleBreathTick();            // breathe-synchronous pulse loop
+  } catch(e) { console.error('[AUDIO]', e.message); musicOn = false; }
+}
+
+function stopMusic() {
+  const ctx = audioCtx;
+  if (ctx) { try { ctx.close().catch(()=>{}); } catch(e) {} }
+  audioCtx = null; musicNodes = [];
+  if (breathTimerID) { clearTimeout(breathTimerID); breathTimerID = null; }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Breath-synchronous pulse — tempo follows diver drift speed + bubble cycle
+//  Cycle = 90 frames = breatheTimer period; interval = 1500ms / speedFactor
+// ═══════════════════════════════════════════════════════════════════════════
+const BASE_BREATH_MS = 1500;   // 90 frames @ 60 fps — matches breatheTimer period
+let  breathTimerID  = null;
+let  breathNextAt   = 0;
+
+function scheduleBreathTick() {
+  if (!musicOn || !audioCtx) return;
+  const speedFactor   = Math.max(0.5, gameSpeed / BASE_SPEED);
+  const intervalMs    = BASE_BREATH_MS / speedFactor;
+  breathNextAt        = performance.now() + intervalMs;
+  breathTimerID       = setTimeout(() => {
+    if (!musicOn || !audioCtx) return;
+    playBreathPulse();
+    scheduleBreathTick();          // reschedule at speed-adjusted interval
+  }, intervalMs);
+}
+
+function playBreathPulse() {
+  if (!audioCtx || !musicOn) return;
+  const dur   = 0.38;                          // breath duration (seconds)
+  const now   = audioCtx.currentTime;
+  const osc   = audioCtx.createOscillator();
+  const gain  = audioCtx.createGain();
+  const filt  = audioCtx.createBiquadFilter();
+
+  // depth factor: surface=0 → floor=0.5 → pitch rises with depth
+  const depthFactor = Math.max(0, diver.y) / Math.max(1, GROUND_Y - diver.h + 4);
+
+  osc.type              = 'triangle';
+  osc.frequency.value   = 60 + depthFactor * 130;               // 60 → 190 Hz
+  osc.frequency.setValueAtTime(osc.frequency.value, now);
+
+  // smooth filter sweep: wetter / deeper under-water character
+  filt.type             = 'lowpass';
+  filt.frequency.value  = 300 + depthFactor * 400;               // 300 → 700 Hz
+  filt.Q.value          = 1.2;
+
+  // envelope: quick inhale, slow bubble-out
+  gain.gain.setValueAtTime(0,    now);
+  gain.gain.linearRampToValueAtTime(0.22 * (1 - depthFactor * 0.3), now + dur * 0.10);   // attack
+  gain.gain.setValueAtTime(0.22 * (1 - depthFactor * 0.3),           now + dur * 0.45);   // sustain
+  gain.gain.exponentialRampToValueAtTime(0.0001,                     now + dur);           // release
+
+  osc.connect(filt); filt.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now);  osc.stop(now + dur + 0.05);
+}
+
+function toggleMusic() {
+  musicOn = !musicOn;
+  if (!musicOn) { stopMusic(); } else { startMusic(); }
+}
+
+function drawMusicIcon() {
+  const x = W - 42, y = H - 22;
+  ctx.fillStyle = musicOn ? P.gold : P.red;
+  ctx.font  = 'bold 22px serif';
+  ctx.textAlign = 'right';
+  ctx.shadowColor = musicOn ? P.gold : P.red;
+  ctx.shadowBlur  = 8;
+  ctx.fillText(musicOn ? '♪' : 'MUTE', x, y);
+  ctx.shadowBlur = 0; ctx.textAlign = 'left';
+}
+
+// ────────────────────────────────────────────────────────
+const SFX_FREQ = {
+  coin:    [880,  0.16],  // bright G5 ping
+  diamond: [1318.5, 0.18],   // E6 shimmer + octave ghost
+  crystal: [1046.5, 0.15],   // C6 sparkle
+  ruby:    [587.3,  0.20],   // D5 rich ring
+  emerald: [783.9,  0.18],   // G5 warm chime
+  oxyAlarm: [880,   0.22],   // A5 — urgent low-O2 ping
+  chest:   [220.0,  0.35],   // A3 low triumphant swell
+  crash:   [65,    0.50],   // impact — quick noise burst handled in playSfx
+  victory: [523.25,0.28],   // C5 redeemed note — handled in playSfx (3-note chord)
+};
+// ────────────────────────────────────────────────────────
+function playSfx(type) {
+  try {
+    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return; } }
+    const ctx = audioCtx;
+
+    // ── victory: C+E+G ascending chord ─────────────────────────────────────
+    if (type === 'victory') {
+      const chord = [523.25, 659.25, 783.99];   // C5 · E5 · G5
+      const t = ctx.currentTime;
+      chord.forEach((f, i) => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = f;
+        osc.detune.value = (Math.random()-0.5)*60;
+        gain.gain.setValueAtTime(0, t + i*0.12);    // staggered rise
+        gain.gain.linearRampToValueAtTime(0.28, t + i*0.12 + 0.3);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + i*0.12 + 2.4);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t + i*0.12);  osc.stop(t + i*0.12 + 2.5);
+        sfxNodes.push({osc, gain});
+      });
+      return;
+    }
+
+    // ── crash: sawtooth pitch-drop + noise burst ───────────────────────────
+    if (type === 'crash') {
+      const t = ctx.currentTime;
+      // main body — square dot 300 Hz → 60 Hz sweep
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';   // harsh edge gives mechanical crush
+      osc.frequency.setValueAtTime(280, t);
+      osc.frequency.linearRampToValueAtTime(55,  t + 0.65);
+      gain.gain.setValueAtTime(0,    t);
+      gain.gain.linearRampToValueAtTime(0.55, t + 0.015);  // instant attack
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t);  osc.stop(t + 1.0);
+      sfxNodes.push({osc, gain});
+      // noise band-pass burst for texture — 350 Hz burst
+      {
+        const nBuf = ctx.createBuffer(1, 4096, ctx.sampleRate);
+        const d    = nBuf.getChannelData(0);
+        for (let i=0;i<4096;i++) d[i] = Math.random()*2-1;
+        const src  = ctx.createBufferSource(); src.buffer = nBuf;
+        const f    = ctx.createBiquadFilter();
+        f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 2.5;
+        const g    = ctx.createGain();
+        g.gain.setValueAtTime(0,    t);
+        g.gain.linearRampToValueAtTime(0.40, t + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        src.connect(f); f.connect(g); g.connect(ctx.destination);
+        src.start(t); src.stop(t + 0.25);
+        sfxNodes.push({osc: src, gain: g});      // reuse shape hint
+      }
+      sfxNodes = sfxNodes.filter(n => {
+        try { return !n.osc || !!(n.gain.gain && n.gain.gain.value > 0); } catch(e) { return false; }
+      });
+      return;
+    }
+
+    // ── default SFX ────────────────────────────────────────────────────────
+    const cfg = SFX_FREQ[type];
+    if (!cfg) return;
+    const [freq, vol] = cfg;
+    const gain = ctx.createGain();
+    const osc  = ctx.createOscillator();      // ← was missing — now wired up
+    osc.type = 'sine'; osc.frequency.value = freq;
+    osc.detune.value = (Math.random()-0.5)*80;   // ±40 cent wobble — more texture
+    gain.gain.value = 0;
+    const t = ctx.currentTime;
+    // short pluck: very fast attack, medium decay
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(Math.min(1, vol * 2.5), t + 0.025);   // ×2.5 volume floor for laptop speakers
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + 0.25);
+    sfxNodes.push({osc, gain});
+    // prune stopped nodes (older than 500 ms)
+    sfxNodes = sfxNodes.filter(n => {
+      try { return !n.osc || !!(n.gain.gain && n.gain.gain.value > 0); } catch(e) { return false; }
+    });
+  } catch(e) { console.error('[SFX]', e.message); }
+}
+
+function drawDistanceMeters() {
+  const metres  = Math.floor(totalDist * M_PER_PX);   // m travelled — ONLY meters, no km
+
+  // ── bottom bar background ────────────────────────────────────
+  ctx.fillStyle = 'rgba(0,0,12,0.60)';
+  ctx.fillRect(0, H - 52, W, 52);
+
+  // ── DIST label + metres (left side) ─────────────────────────────
+  ctx.fillStyle    = P.white;
+  ctx.font         = 'bold 12px "Courier New",monospace';
+  ctx.textAlign    = 'left';
+  ctx.fillText('DIST', 14, H - 35);
+  ctx.fillStyle    = P.gold;
+  ctx.font         = 'bold 16px "Courier New",monospace';
+  ctx.fillText(String(metres).padStart(6,' ') + ' m', 14, H - 16);
+
+  // ── ZONE name — centre-left, above oxygen tank ─────────────────────
+  const zone = ZONES[zoneIdx];
+  if (zone) {
+    ctx.fillStyle    = P.white;
+    ctx.font         = 'bold 12px "Courier New",monospace';
+    ctx.textAlign    = 'left';
+    const prevAlign = ctx.textAlign;
+    ctx.textAlign = 'left';
+    ctx.fillText('  ' + zone.label, W * 0.50 + 22, H - 14);
+    ctx.textAlign = prevAlign;
+  }
+
+  // ── POINTS label + score (right side) ──────────────────────────
+  ctx.fillStyle    = P.white;
+  ctx.textAlign    = 'right';
+  ctx.font         = 'bold 12px "Courier New",monospace';
+  ctx.fillText('POINTS', W - 14, H - 35);
+  ctx.fillStyle    = P.gold;
+  ctx.font         = 'bold 16px "Courier New",monospace';
+  ctx.fillText(String(score), W - 14, H - 16);
+
+  // ── WETSUIT name — right side, below POINTS score ───────────────
+  if (_suitName) {
+    ctx.fillStyle    = P.white;
+    ctx.font         = 'bold 10px "Courier New",monospace';
+    ctx.textAlign    = 'right';
+    ctx.fillText(_suitName.toUpperCase(), W - 14, H - 3);
+  }
+  ctx.textAlign = 'left';
+}
+
+// Zone index corresponding to a pixel distance (prevZone = zone we are LEAVING)
+function zoneIdxAt(dist) {
+  return Math.min(Math.floor(dist / ZONE_PX), ZONES.length - 1);
+}
+
+// State machine: IDLE → FLASH → HOLD → FADE → IDLE
+let ZT = { IDLE:0, FLASH:1, HOLD:2, FADE:3 };
+let ztPhase = ZT.IDLE;
+let ztTimer = 0;        // counts frames within current phase
+
+function enterZone(nextIdx) {
+  applyZoneColors(ZONES[nextIdx].col);
+  obstacles = [];
+  for (let sp = 3 + Math.floor(Math.random() * 3); sp > 0; sp--) {
+    spawnObstacle(W + 20 + sp * 115);
+  }
+  ztPhase = ZT.FLASH;
+  ztTimer = 0;
+  zoneFlash = 0;
+  zoneHold  = 0;
+}
+
+function stepZoneTransition() {
+  switch (ztPhase) {
+    case ZT.IDLE:   return;                               // nothing to do
+
+    case ZT.FLASH:  // 0 → 1 over 12 frames, then switch to HOLD
+      zoneFlash = Math.min(1, zoneFlash + 1 / 12);
+      if (zoneFlash >= 1) { zoneFlash = 1; ztPhase = ZT.HOLD; ztTimer = 0; }
+      break;
+
+    case ZT.HOLD:   // full band + flash, hold for exactly 31 frames, then FADE
+      zoneHold = 1;
+      ztTimer++;
+      if (ztTimer >= 31) { ztPhase = ZT.FADE; ztTimer = 0; }
+      break;
+
+    case ZT.FADE:   // fade band over 12 frames, then IDLE
+      zoneHold -= 1 / 12;
+      if (zoneHold <= 0) { zoneHold = 0; zoneFlash = 0; ztPhase = ZT.IDLE; }
+      break;
+  }
+}
+
+// Overlay label for the current zone name (shown briefly on entry)
+const ZONE_LABEL_DUR = 120;   // frames ~2 s at 60 fps
+
+// ═════════════════════════════════════════════════════
+//  SPRITES
+// ═════════════════════════════════════════════════
+
+// 16×21 diver  (facing right)
+const SP_DIVER = [
+  '00000002222222200',
+  '000002222222222220',
+  '000002255552500000',
+  '000002555555510000',
+  '000002555553510000',
+  '000000333330000000',
+  '000000331133000000',
+  '000000331133000000',
+  '000000111111000000',
+  '000000111111000000',
+  '000000111111000000',
+  '000000111111000000',
+  '000000222222000000',
+  '000000222222000000',
+  '000044444444440000',
+  '000044444444440000',
+  '000044444444440000',
+  '000044444444440000',
+  '000004444444000000',
+  '000004444444000000',
+  '000000000000000000',
+];
+
+//SP_DIVER arm rows
+SP_DIVER[2] = '000002555552500000';
+SP_DIVER[3] = '000005555555010000';
+SP_DIVER[4] = '000055555531010000';
+SP_DIVER[5] = '000033333000000000';
+
+const PAL_DIVER = {
+  // nibble → colour (palette keys are hex digits 0-F)
+  '1': P.skin,
+  '2': P.suit1,
+  '3': P.suit2,
+  '4': P.tank1,
+  '5': P.glass,
+  '6': P.skin,
+  '7': P.glass,
+};
+
+// ── Jellyfish  (floating, wobbles)
+const SP_JELLY = [
+  '00000100000010000',
+  '00002222222222000',
+  '0002AAAAAAAAAA2200',
+  '002AAA99999AAA200',
+  '00AAAAAAAAAAAAAA00',
+  '00BAAAAAAAAAAABB00',
+  '000BAAAAAAAAABB000',
+  '0000BAAAAAAAA0B000',
+  '00000BBBBBBBB000000',
+  '000000000000000000',
+];
+const PAL_JELLY = {
+  '1':'#2c3e50','2':'#5dade2','A':'#85c1e9','B':'#aed6f9','9':'#d6eaf8','0':null
+};
+
+
+// ── Wetsuit colour variants + names ─────────────────────
+var DPalette = [
+  { '2':'#2E86C1','3':'#5DADE2','4':'#AED6F1' },  // 0 Ocean Veil   (azure / sky-blue / pale-tank)
+  { '2':'#FFDC35','3':'#FFB803','4':'#FFF59D' },  // 1 Gilded Radiance (golden / amber / ivory-lime)
+  { '2':'#0A0A0F','3':'#1A1A2F','4':'#2E2E3F' },  // 2 Abyssal Night (pitch-black / ink / abyssal-tank)
+  { '2':'#8E0000','3':'#A93226','4':'#E6B0AA' },  // 3 Crimson Tide   (deep-crimson / scarlet / soft-rose)
+  { '2':'#196F3D','3':'#1E8449','4':'#A9DFBF' },  // 4 Seafoam Surge (deep-green / emerald / misty-lime)
+  { '2':'#F5F0E8','3':'#FFF8F0','4':'#EDE2C8' },  // 5 Alabaster Pearl (ivory-white / pearl / cream-tank)
+  { '2':'random','3':'random','4':'random' },      // 6 Random — picks a random existing suit (0-5) on click
+];
+const SUIT_NAMES = [
+  'Ocean Veil',
+  'Gilded Radiance',
+  'Abyssal Night',
+  'Crimson Tide',
+  'Seafoam Surge',
+  'Alabaster Pearl',
+];
+var _diverVariant  = 0;   // 0 = Ocean Veil (default)
+var _suitName      = 'Ocean Veil';
+var _pendingVariant = null;   // null = no pending random; set to index 0-5 when ? is clicked before DIVE IN
+
+function applyDiverPalette(idx) {
+  for (var k in DPalette[idx]) PAL_DIVER[k] = DPalette[idx][k];
+}
+
+// ── Rock ───────────────────────────────────────
+const SP_ROCK = [
+  '000000000005500',
+  '000000000555500',
+  '000000055555500',
+  '0000005565555600',
+  '00000556666566000',
+  '000055666666675000',
+  '0005566666666755000',
+  '055666666666677500',
+  '5556666666666675000',
+  '5555666666665555000',
+  '055555555555555500',
+  '000000000000000000',
+];
+const PAL_ROCK = { '5':'#7f8c8d', '6':'#95a5a6', '7':'#bdc3c7','0':null };
+
+// ── Anemone ────────────────────────────────────
+const SP_ANEMONE = [
+  '000000AAA0AA000',
+  '0000A244442A0',
+  '00A243333432A0',
+  '0A24333333342A0',
+  '002433333334002',
+  '0020444044002',
+  '00004440440000',
+  '0000T000000T000',
+  '0000T000000T000',
+  '000000000000000',
+];
+const PAL_ANEMONE = {
+  'A':'#e74c3c','2':'#c0392b','4':'#e67e22','3':'#27ae60','0':'#2980b9','T':'#8e44ad',
+};
+
+// ── Big Fish ─────────────────────────────────────
+// ~16×11 pixel barracuda-like shape
+const SP_FISH = [
+  '00000888B888000',
+  '000088BBBB888800',
+  '00088BBBBBB888800',
+  '0008BBBBBBBBB8800',
+  '0008BBBBBBBBBBB00',
+  '0008BBBBB88BBBB00',
+  '0008BBBB888BBB800',
+  '000088BB88BB8800',
+  '000008BBBB880000',
+  '0000008888000000',
+  '0000000000000000',
+];
+const PAL_FISH = {
+  '8':'#2c3e50', 'B':'#5dade2', 'b':'#85c1e9', '0':null
+};
+
+// ── Coin 7×7 ───────────────────────────────────
+const SP_COIN0 = [          // full
+  '000AA00',
+  '0AABA00',
+  'AAABB00',
+  'BBABA00',
+  '0AAAB00',
+  '00AA000',
+  '00000000',
+];
+const SP_COIN1 = [          // edge-on
+  '0000000',
+  '0000000',
+  '00CACC0',
+  '00DABD0',
+  '00CACC0',
+  '0000000',
+  '0000000',
+];
+const PAL_COIN = { 'A':P.coinB, 'B':P.coinA, 'C':P.coinB, 'D':P.coinC };
+
+// ═══ Collectible gem sprites (7×7) ════════════════════════════════════════
+//      nibble legend: 8=dark body  9=mid body  B=light tint/facet  C=center accent  0=transparent
+
+// Blue diamond — sharp pointed edges (full-on view)
+const SP_DIAMOND0 = [
+  '00008800',
+  '00089900',
+  '00098900',
+  '00099800',
+  '0009880',
+  '0008900',
+  '0008000',
+];
+// Blue diamond — edge-on thin profile
+const SP_DIAMOND1 = [
+  '0000000',
+  '0000000',
+  '00C0C0',
+  '00B0B0',
+  '00C0C0',
+  '0000000',
+  '0000000',
+];
+
+// Purple crystal — angular hexagonal facet gem
+const SP_CRYSTAL0 = [
+  '000000',
+  '000CC0',
+  '00CDB0',
+  '0CDBC0',
+  '00CDB0',
+  '000CC0',
+  '000000',
+];
+const SP_CRYSTAL1 = [
+  '0000000',
+  '0000000',
+  '00C0C00',
+  '00B0B00',
+  '00C0C00',
+  '0000000',
+  '0000000',
+];
+
+// Red ruby — round cabochon cut
+const SP_RUBY0 = [
+  '00088800',
+  '00899800',
+  '08AAAA80',
+  '0AAAAAA0',
+  '08AAAA80',
+  '00899800',
+  '00088800',
+];
+const SP_RUBY1 = [
+  '00A000A',
+  '0B000B0',
+  '0000000',
+  '0000000',
+  '0000000',
+  '0B000B0',
+  '00A000A',
+];
+
+// Green emerald — rectangular-cut glow
+const SP_EMERALD0 = [
+  '0008888000',
+  '008AAAB800',
+  '08AABBC800',
+  '0AABBBC0B0',
+  '08AABBC800',
+  '008AAAB800',
+  '0008888000',
+];
+const SP_EMERALD1 = [
+  '0000A000',
+  '000B000',
+  '0AA00AA0',
+  '0B0000B0',
+  '0AA00AA0',
+  '000B000',
+  '0000A000',
+];
+
+//  TREASURE CHEST — win condition  (7×7 box)
+const SP_CHEST = [
+  '0000000',
+  '0006600',
+  '0066660',
+  '0666666',
+  '0666666',
+  '0066660',
+  '0006600',
+  '0000000',
+];
+
+function palForGem(G) {
+  if (G==='coin')    return PAL_COIN;
+  if (G==='diamond') return { 'A':P.diamondB,'B':P.diamondA,'C':P.diamondB,'D':P.diamondC };
+  if (G==='crystal') return { 'A':P.crystalB,'B':P.crystalA,'C':P.crystalB,'D':P.crystalC };
+  if (G==='ruby')    return { 'A':P.rubyB,'B':P.rubyA,'C':P.rubyB,'D':P.rubyC };
+  if (G==='emerald') return { 'A':P.emeraldB,'B':P.emeraldA,'C':P.emeraldB,'D':P.emeraldC };
+  return PAL_GOLD;
+}
+
+
+TIER_COLLECTIBLES = [
+  [   // T0 — Zones 0-1  (0-1000 m):  coins 1 pt
+    { id:'coin',    v:1,  s0:SP_COIN0,   s1:SP_COIN1,   pal:PAL_COIN,      w:30, baseSpd:0.72 },
+  ],
+  [   // T1 — Zones 2-3  (2000-3000 m):  coins + diamonds 3 pts
+    { id:'coin',    v:1,  s0:SP_COIN0,   s1:SP_COIN1,   pal:PAL_COIN,      w:26, baseSpd:0.72 },
+    { id:'diamond', v:3,  s0:SP_DIAMOND0,s1:SP_DIAMOND1,pal:palForGem('diamond'),  w:9,  baseSpd:0.60 },
+  ],
+  [   // T3 — Zones 4-5  (4000-5000 m): coins + diamonds + crystals 5 pts
+    { id:'coin',    v:1,  s0:SP_COIN0,   s1:SP_COIN1,   pal:PAL_COIN,      w:20, baseSpd:0.72 },
+    { id:'diamond', v:3,  s0:SP_DIAMOND0,s1:SP_DIAMOND1,pal:palForGem('diamond'),  w:8,  baseSpd:0.62 },
+    { id:'crystal', v:5,  s0:SP_CRYSTAL0,s1:SP_CRYSTAL1,pal:palForGem('crystal'),  w:6,  baseSpd:0.65 },
+  ],
+  [   // T4 — Zones 6-7  (6000-7000 m):  add rubies 7 pts
+    { id:'coin',    v:1,  s0:SP_COIN0,   s1:SP_COIN1,   pal:PAL_COIN,      w:16, baseSpd:0.72 },
+    { id:'diamond', v:3,  s0:SP_DIAMOND0,s1:SP_DIAMOND1,pal:palForGem('diamond'),  w:7,  baseSpd:0.62 },
+    { id:'crystal', v:5,  s0:SP_CRYSTAL0,s1:SP_CRYSTAL1,pal:palForGem('crystal'),  w:6,  baseSpd:0.65 },
+    { id:'ruby',    v:7,  s0:SP_RUBY0,   s1:SP_RUBY1,   pal:palForGem('ruby'),     w:5,  baseSpd:0.78 },
+  ],
+  [   // T5 — Zones 8-9  (8000-10 000 m): add emeralds 10 pts
+    { id:'coin',    v:1,  s0:SP_COIN0,   s1:SP_COIN1,   pal:PAL_COIN,      w:12, baseSpd:0.72 },
+    { id:'diamond', v:3,  s0:SP_DIAMOND0,s1:SP_DIAMOND1,pal:palForGem('diamond'),  w:6,  baseSpd:0.62 },
+    { id:'crystal', v:5,  s0:SP_CRYSTAL0,s1:SP_CRYSTAL1,pal:palForGem('crystal'),  w:6,  baseSpd:0.65 },
+    { id:'ruby',    v:7,  s0:SP_RUBY0,   s1:SP_RUBY1,   pal:palForGem('ruby'),     w:5,  baseSpd:0.78 },
+    { id:'emerald', v:10, s0:SP_EMERALD0,s1:SP_EMERALD1,pal:palForGem('emerald'),  w:5,  baseSpd:0.72 },
+  ],
+];
+// Map zoneIdx → tier index  (zoneIdx 0-1→T0, 2-3→T1, 4-5→T2, 6-7→T3, 8-9→T4)
+const ZONE_TIER = [0,0,1,1,2,2,3,3,4,4];   // 2 zones each: 0-1→T0 coins, 2-3→T1+diamonds, 4-5→T2+crystals, 6-7→T3+rubies, 8-9→T4+emeralds
+
+function tierForZone(zi) {
+  return ZONE_TIER[zi] ?? 0;
+}
+function collectiblesForTier(ti) {
+  return TIER_COLLECTIBLES[ti] ?? TIER_COLLECTIBLES[0];
+}
+
+
+// ═════════════════════════════════════════════════
+//  GAME STATE
+// ═════════════════════════════════════════════════
+
+let diver, obstacles, coins, chest;
+let chestDrawAnchor = null;   // {ax, ay} — diver.x/y the split-second the chest opened
+let score = 0;
+let highScores = JSON.parse(localStorage.getItem('driftDive_scores') || '[]');
+let gameSpeed = BASE_SPEED;
+let keys = {};
+let musicOn = true;
+let audioCtx = null;
+let musicNodes = [];
+let sfxNodes = [];
+// ── Chest / win constants ───────────────────────────
+const CHEST_ZONE  = 9;                // chest ONLY in last zone (zoneIdx 9 = 9 000–10 000 m)
+const WIN_METERS  = 10000;            // must collect chest before ending at 10 km
+const CHEST_X     = W + 50;          // chest spawns just off the right screen edge
+function CHEST_Y() { return GROUND_Y - 130 - Math.random() * 120; }   // mid-water find
+
+// ── Stream particles (current flowing toward diver) ──
+let streamParticles = [];
+const STREAM_MAX   = 60;
+const STREAM_COLOR = 'rgba(110,195,245,0.45)';
+
+// ── Diver breathing bubbles ─────────────────────
+let bubbles       = [];    // {x, y, vx, vy, r, alpha, life}
+let breatheTimer  = 0;
+const BUB_MAX     = 30;
+
+// ── Zone / distance state ──────────────────────────
+let totalDist    = 0;   // accumulated px scrolled since last startGame
+let zoneIdx      = 0;   // current zone (0-9)
+let zoneStartPx  = 0;   // px where current zone started
+let prevZoneIdx  = 0;   // zone we just left (for exit logic)
+let zoneLabelTimer = 0;
+
+
+// ── Oxygen / air management ───────────────────────
+// Tank: 0 % = empty → game-over when depleted   |   100 % = full
+// Refill: at surface (diver.y ≤ SURFACE_Y) → rate depends on current depth zone tier
+// Consumption: proportional to vertical depth below surface
+const OXY_REFILL_TIERS = [6.0, 10.0, 15.0, 20.0, 25.0]; // seconds to refill full (by zone tier 0-4)
+const OXY_REFILL_SECS  = OXY_REFILL_TIERS[0];         // base refill seconds, used for drain calibration
+const OXY_FLOOR_DRAIN_PCT = 0.01 / (OXY_REFILL_SECS * 5);  // 0.000333 — 5× slower drain
+const OXY_FRAMES_REFILL = OXY_REFILL_SECS * 60;   // 360 frames @ 60 fps (kept for reference only) - new logic uses OXY_REFILL_TIERS directly
+const OXY_CRITICAL_SECS   = 5.0;   // seconds before game-over when tank hits 0%
+const OXY_FRAMES_CRITICAL = Math.round(OXY_CRITICAL_SECS * 60);  // 300 frames
+let  oxyLvl = 1.0;              // 0.0 – 1.0  (1.0 = full tank)
+let  oxyDrainTimer = 0;        // frames spent fully depleted before game-over
+let  oxyAlarmTimer = 0;        // count frames between beeps when oxygen is low
+
+// ── Decompression meter ─────────────────────────────────────────────
+// Tracks full-screen up/down cycles. 1 cycle = yellow, 2 = red.
+// "Still" (vy < 3 px/frame or same vertical zone) recovers at 10 s / full bar.
+const DECO_RECOVERY_SECS  = 10;                          // seconds from max (1.0) to low-green (0.1)
+const DECO_RECOVERY_RATE  = 0.9 / (DECO_RECOVERY_SECS * 60);  // per-frame decay
+const DECO_SURFACE_MARGIN = 0.15;                        // fraction of water column = near surface/bottom
+let decoStress     = 0;     // 0–1 gauge value
+let decoCyles      = 0;     // 0, 1, or 2  (full-screen traversals counted since last recovery)
+let decoHalf       = 0;     // 0 = was near surface, 1 = was near bottom
+let decoTouched    = 0;     // 0 = not reached far zone yet, 1 = reached bottom, 2 = reached surface
+let decoStillFrames = 0;    // consecutive frames in "still" state
+const SURFACE_Y = 0;           // diver.y = 0 = water surface, no consumption
+
+// ═════════════════════════════════════════════════
+//  DIVER
+// ═════════════════════════════════════════════════
+
+function initDiver() {
+  diver = {
+    x: W * 0.13,   // left side — fixed position; world scrolls leftward
+    y: H / 2,
+    vy: 0,
+    w: SP_DIVER[0].length * SCALE,
+    h: SP_DIVER.length * SCALE,
+    frame: 0,
+  };
+}
+
+// ═════════════════════════════════════════════════
+//  OBSTACLES
+// ═════════════════════════════════════════════════
+
+const OBS_TYPES = ['jelly','rock','anemone','fish'];
+const OBS_DATA = {
+  jelly:  { spr:SP_JELLY,   pal:PAL_JELLY,   scale:2.5, hFloor:-30, baseSpd:0.72 },
+  rock:   { spr:SP_ROCK,    pal:PAL_ROCK,    scale:2.5, hFloor: 0,  baseSpd:1.00 },
+  anemone:{ spr:SP_ANEMONE, pal:PAL_ANEMONE, scale:2.5, hFloor:-15, baseSpd:0.88 },
+  fish:   { spr:SP_FISH,    pal:PAL_FISH,    scale:3.2, hFloor:-10, baseSpd:1.35 },
+};
+
+// Variant: place at a specific x (used for zone-entry formation)
+function spawnObstacleAt(x) {
+  const t = OBS_TYPES[Math.floor(Math.random() * OBS_TYPES.length)];
+  const d = OBS_DATA[t];
+  // scatter vertically like coins: between surface and mid-depth, offset by hFloor
+  const scatterY = GROUND_Y - 180 - Math.random() * 220 + d.hFloor;
+  // random scale: 1× to 2× base
+  const rndScale = d.scale * (0.85 + Math.random() * 0.55);   // 0.85×–1.4×
+  // random speed multiplier: 0.55× to 1.55× base (slow drifters to fast fish)
+  const rndSpd   = d.baseSpd * (0.55 + Math.random());
+  obstacles.push({
+    type: t, ...d,
+    x, y: scatterY,
+    scale: rndScale,
+    spd: rndSpd,
+    passed: false,
+  });
+}
+// Redirect spawnObstacle to use spawnObstacleAt for flexibility
+function spawnObstacle(optX) {
+  spawnObstacleAt(optX !== undefined ? optX : W + 20);
+}
+
+// ═════════════════════════════════════════════════
+//  COLLECTIBLES
+// ═════════════════════════════════════════════════
+
+function spawnCoin() {                           // backwards-compat alias
+  spawnCollectible();
+}
+
+function spawnCollectible() {
+  if (state !== ST.PLAYING) return;
+  nextCoin--;
+  if (nextCoin <= 0) {
+    nextCoin = 45 + Math.random() * 90;
+    const tier = collectiblesForTier(tierForZone(zoneIdx));
+    if (!tier || tier.length === 0) return;
+
+    const tw = tier.reduce((s, e) => s + e.w, 0);
+    let roll = Math.random() * tw;
+    let def  = tier[0];
+    for (const e of tier) { roll -= e.w; if (roll <= 0) { def = e; break; } }
+
+    const nearX = W + 80 + Math.random() * 350;
+    coins.push({
+      x: nearX,
+      y: GROUND_Y - 180 - Math.random() * 220,
+      w: sprMaxLen(def.s0) * SCALE,
+      h: sprMaxLen(def.s1) * SCALE,
+      collected: false,
+      def,
+      spd: def.baseSpd ?? 1.0,   // coins that lack baseSpd just scroll at world speed
+    });
+  }
+}
+
+// ═════════════════════════════════════════════════
+//  SPRITE RENDERING
+// ═════════════════════════════════════════════════
+
+function drawSeaweed() {
+  // 20 seaweed clumps — varying height, hue, speed, all drift left
+  ctx.lineWidth = 3;
+  const BW   = 44;      // approximate base width per clump — controls repeat period
+  ctx.save();
+  for (let k = 0; k < 20; k++) {
+    const hue  = 100 + (k * 7 % 60);
+    const sat  = 38 + (k * 11 % 40);
+    ctx.strokeStyle = `hsla(${hue},${sat}%,22%,0.70)`;
+    // each clump gets its own repeat offset so the tiling breaks up
+    const kOff  = k * BW * 0.7;
+    // base x is screen space; shift by scrollX to create world-space drift
+    const xsBase = (k * 73 + 30) % W;
+    const xs    = ((xsBase - scrollX * (0.6 + (k%5)*0.12) + kOff) % W + W) % W;
+    const spd   = 8 + k * 1.3;
+    const strSz = 16 - (k % 4);
+
+    const baseY = GROUND_Y;
+    ctx.beginPath();
+    const N = 18;
+    for (let i = 0; i <= N; i++) {
+      const t  = i / N;
+      const y  = baseY - t * (strSz * N * 0.45);
+      // wave amplitude also drifts with scrollX so the whole blade sways as it passes
+      const wAmp = 22 * t + Math.abs(scrollX) * 0.08;
+      const wave  = Math.sin(frame * 0.018 + k + i * 0.55) * wAmp
+                  + Math.sin(frame * 0.030 + k * 1.5  + i * 0.80) * 10 * t;
+      const x = xs + wave;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // occasional leaf at tip — follows same xs
+    if (k % 3 === 0) {
+      const tipY = baseY - strSz * N * 0.45;
+      const tipX = xs
+                 + Math.sin(frame * 0.018 + k + N * 0.55) * (22 + Math.abs(scrollX) * 0.08)
+                 + Math.sin(frame * 0.030 + k * 1.5 + N * 0.80) * 10;
+      ctx.save();
+      ctx.translate(tipX, tipY);
+      ctx.rotate(Math.sin(frame * 0.02 + k) * 0.15);
+      ctx.fillStyle = `hsla(${hue},${sat}+10%,30%,0.65)`;
+      ctx.fillRect(-4, -2, 8, 4);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function drawOceanFloor() {
+  // base sand — offset by scrollX; slower than gameSpeed for parallax depth
+  const sandOff = -scrollX * 0.35;
+  ctx.save();
+  ctx.translate(sandOff, 0);
+  drawRect(0, GROUND_Y, W, H - GROUND_Y, P.tank2);   // per-zone colour applied at draw call
+  drawRect(0, GROUND_Y, W, 4, '#1a252f');
+
+  // depth-shaded ripples
+  const rippleRows = 5;
+  for (let row = 0; row < rippleRows; row++) {
+    const ry = GROUND_Y + 4 + row * 12;
+    const alpha = (ZONE_COLORS[zoneIdx]?.rippAlpha || 0.060) - row * 0.008;
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    const offset = row * 7;
+    for (let i = -1; i < 50; i++) {
+      const spd  = -(0.25 + row * 0.07) * scrollX;
+      const rx = (i * 22 + offset + frame * (0.4 + row * 0.08) + spd) % W;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + 18, ry);
+      ctx.lineTo(rx + 23, ry + 3);
+      ctx.lineTo(rx - 5, ry + 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  //
+
+
+  // drift sand particles — parallax slower than foreground
+  const pOff = -scrollX * 0.2;
+  for (let i = 0; i < 8; i++) {
+    const px = ((i * 99 + frame * 0.6 + pOff) % W + W) % W;
+    const py = GROUND_Y + 3 + (i + frame * 0.1) % 48;
+    ctx.fillStyle = 'rgba(255,248,230,0.18)';
+    ctx.fillRect(px, py, 2 + i % 2, 1);
+  }
+  ctx.restore();
+}
+
+function drawBackground() {
+  // ocean gradient
+  const gr = ctx.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, P.surface);   // per-zone colour
+  gr.addColorStop(0.48, P.ocean);
+  gr.addColorStop(1, P.deep);
+  drawRect(0, 0, W, H, gr);
+
+  // surface caustic shimmer — slow leftward drift
+  ctx.fillStyle = 'rgba(255,255,255,0.025)';
+  // use per-zone ray tint when available
+  const rt = P.orbHue !== undefined ? P.orbHue : 210;
+  const shCol = `hsla(${rt},55%,60%,0.10)`;
+  const cOff = -scrollX * 0.04;
+  for (let i = 0; i < 28; i++) {
+    const sx = ((i * 67 + frame * 0.8 + cOff) % W + W) % W;
+    ctx.fillStyle = shCol;
+    ctx.fillRect(sx, 18 + Math.sin(i + frame * 0.04) * 11, 38 + Math.sin(i * 3) * 18, 2);
+  }
+
+  // light rays — slight parallax leftward drift
+  ctx.save();
+  for (let beam = 0; beam < 5; beam++) {
+    const bx = ((beam * 155 + frame * 0.25 + 40 - scrollX * 0.06) % W + W) % W;
+    ctx.beginPath();
+    ctx.moveTo(bx, 0);
+    ctx.lineTo(bx - 70, H);
+    ctx.lineTo(bx + 70, H);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255,255,255,0.014)`;
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // ── ambient zone aura over the entire water column ──
+  const au = ctx.createRadialGradient(W * 0.72, H * 0.25, 20, W * 0.72, H * 0.25, 380);
+  au.addColorStop(0, `hsla(${P.orbHue},${P.orbSat}%,${P.orbLit}%,0.18)`);
+  au.addColorStop(1, 'transparent');
+  ctx.fillStyle = au;
+  ctx.fillRect(0, 0, W, H);
+
+  // bubbles — rise + slow leftward drift
+  for (let i = 0; i < 10; i++) {
+    const bx = ((i * 97 + frame * 1.3 - scrollX * 0.5) % W + W) % W;
+    const by = H - 55 - (i * 47 + frame * 2.6) % (H - 110);
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.beginPath();
+    ctx.arc(bx, by, 2 + i % 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ═════════════════════════════════════════════════
+//  MAIN RENDER
+// ═════════════════════════════════════════════════
+
+function drawDiver() {
+  const swim = Math.sin(diver.frame * 0.14) * 5;
+  const x = diver.x;            // visual left = diver.x exactly
+  const y = diver.y + swim;
+  // shadow
+  if (y + diver.h >= GROUND_Y + 4) {
+    const sw = diver.w * 0.62;
+    const sh = 7;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(x + diver.w/2, GROUND_Y + 10, sw/2, sh/2, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  drawSprite(SP_DIVER, x, y, SCALE, PAL_DIVER);
+}
+
+function drawObstacles() {
+  for (const o of obstacles) {
+    const chestInPlay = chest && !chest.collected;
+    const wob     = o.type === 'jelly' ? Math.sin(frame * 0.09 + o.x * 0.02) * 8 : 0;
+    const winBob  = (winning || chestInPlay) ? Math.sin(frame * 0.06 + o.x * 0.01)        * 4 : 0;
+    drawSprite(o.spr, o.x, o.y + wob + winBob, o.scale, o.pal);
+  }
+}
+function drawPoints() {
+  for (const c of coins) {
+    if (c.collected) continue;
+    const chestInPlay = chest && !chest.collected;
+    const front    = Math.abs(Math.sin(frame * 0.12 + (c.x / 100) * 0.7)) < 0.55;
+    const coinBob  = (winning || chestInPlay) ? Math.sin(frame * 0.07 + c.x * 0.012)         * 3 : 0;
+    drawSprite(front ? c.def.s1 : c.def.s0, c.x, c.y + coinBob, SCALE, c.def.pal);
+  }
+  // score collectibles drawn above (on coin sprite iteration)
+  // POINTS HUD moved to drawDistanceMeters (bottom bar)
+}
+
+function drawChest() {
+  if (!chest || chest.collected) return;
+  const sc  = SCALE;
+  const spr = SP_CHEST;
+
+  // ── If chest was just opened (anchor present) draw it snug with the diver ──
+  // anchor locks chest.x/y to the diver's world position the split-second
+  // collision fired, so the chest clings to his right side for the full win-sequence.
+  let x = chest.x;
+  let y = chest.y;
+  if (chest.open && chestDrawAnchor) {
+    x = chestDrawAnchor.ax + diver.w + 4;     // right beside diver (front-to-front gap = 4 px)
+    y = chestDrawAnchor.ay + 2;               // below diver's feet at anchor depth, keep same open-bob
+  }
+
+  const bob = chest.open ? Math.sin(chest.t * 0.18) * 2 : 0;
+  const cx2 = x + Math.ceil(spr[0].length/2) * sc;
+  const cy2 = y + Math.ceil(spr.length/2)   * sc + bob;
+
+  // open glow — fades after frame 80 so pulse doesn't hang till string-show
+  if (chest.open && chest.t < 80) {
+    const pulseR = 45 + Math.sin(chest.t * 0.35) * 12;
+    const gc    = ctx.createRadialGradient(cx2, cy2, 0, cx2, cy2, pulseR);
+    gc.addColorStop(0, 'rgba(255,215,0,0.55)');
+    gc.addColorStop(1, 'transparent');
+    ctx.fillStyle = gc;
+    ctx.beginPath(); ctx.arc(cx2, cy2, pulseR, 0, Math.PI*2); ctx.fill();
+  }
+
+  // figure-8 chest body (8/9 = dark brown edges, 4/F = gold band, 6/A = mid-brown)
+  ctx.save();
+  if (chest.open) { ctx.shadowColor='#FFD700'; ctx.shadowBlur=16+Math.sin(chest.t*0.22)*6; }
+  drawSprite(spr, x, y+bob, sc, {
+    '0':null,'8':'#5C2E0A','9':'#5C2E0A','6':'#8B4513','4':'#FFD700',
+    'F':'#FFD700','A':'#8B4513',
+  });
+  ctx.restore();
+
+  // win label
+  if (chest.open) {
+    const alpha = chest.t < 30 ? chest.t/30 : 1;
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.fillStyle   = '#FFD700';
+    ctx.font        = 'bold 20px "Courier New",monospace';
+    ctx.textAlign   = 'center';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
+    ctx.shadowOffsetX=1; ctx.shadowOffsetY=1;
+    ctx.fillText('CHEST!', x + spr[0].length*sc/2, y - 12);
+    ctx.restore();
+  }
+}
+
+// drawSonar removed — diver sonar effect stripped
+
+// ═════════════════════════════════════════════════
+//  INTRO ANIMATION
+// ═════════════════════════════════════════════════
+let _iFrame = 0;          // intro-local frame counter (matches introTimer)
+
+// Intro phases
+const IPH = { NUM:0, SPLASH:1, DIVE:2, FINISH:3 };
+let introPhase = IPH.NUM;
+let introTimer = 0;
+
+const INTRO_NUM  = 85;    // frames per number
+const INTRO_BLINK= 20;    // flash of white
+const INTRO_DIVE = 80;    // frames for diver to descend to centre
+const INTRO_DIVE_FRAMES = 180; // 3 s at 60 fps — t / ramp calcs
+const INTRO_SURF_Y      = 20;  // diver starts just below surface
+const INTRO_TARGET_Y    = GROUND_Y - SP_DIVER.length * SCALE + 4;  // gameplay floor y
+const INTRO_CX          = W / 2 + 4;  // centre of water column
+
+
+// ── Persistent callback so it survives across rAF re-entries
+let introOnComplete = null;
+
+
+// ═════════════════════════════════════════════════════════════════════════
+//  TREASURE CHEST  —  opening animation (adapted from treasure-chest.html)
+//  Uses game-wide canvas context.  No file-scope W/H variables — draws at
+//  the caller-supplied ox/oy with explicit pixel size so the game's own
+//  W/H globals are never touched.
+// ═════════════════════════════════════════════════════════════════════════
+const CHEST_PALETTES = [
+  { base:'#2a2a2a', baseH:'#3a3a3a', baseD:'#181818',
+    trim:'#5c8aad', trimD:'#3a5a75', trimL:'#8cbeed',
+    rivet:'#888',   rivetD:'#555',
+    jewel:'#60c0ff', gemD:'#2060a0', gemL:'#b0e8ff',
+    smk:['#4a7090','#6088a8','#80aac8','#a0c8e8','#d0eaf8'] },
+];
+const CP = () => CHEST_PALETTES[0];
+
+// easing helpers
+function chestLerp(a,b,t) { return a+(b-a)*t; }
+function chestEaseOut(t)   { return t*(2-t); }
+
+// 6 open phases (ms each)  +  sparkle phase
+const CDUR = [500,400,600,600,600,800];
+const CDATA = [
+  {lr0:0,   lr1:0,    cr0:0, cr1:0,  sr0:0, sr1:0  },
+  {lr0:0,   lr1:0.55, cr0:0, cr1:0.15,sr0:0,sr1:0.1},
+  {lr0:0.55,lr1:1.0,  cr0:0.15,cr1:0.45,sr0:0.1,sr1:0.3},
+  {lr0:1.0, lr1:1.0,  cr0:0.45,cr1:1.0, sr0:0.3,sr1:0.7},
+  {lr0:1.0, lr1:1.0,  cr0:1.0, cr1:1.0, sr0:0.7,sr1:1.0},
+  {lr0:1.0, lr1:1.0,  cr0:1.0, cr1:1.0, sr0:1.0,sr1:1.0},
+];
+const CTOTAL_MS = CDUR.reduce((s,d) => s+d, 0);
+
+function chestGetState(elapsed) {
+  if (elapsed < 0) elapsed = 0;
+  if (elapsed >= CTOTAL_MS) elapsed = CTOTAL_MS - 1;
+  let acc = 0;
+  for (let i = 0; i < CDATA.length; i++) {
+    const phDur = CDUR[i];
+    if (acc + phDur > elapsed) {
+      const t = (elapsed - acc) / phDur;
+      const {lr0,lr1,cr0,cr1,sr0,sr1} = CDATA[i];
+      return { lidH: chestLerp(lr0,lr1,chestEaseOut(t)),
+               cracks: chestLerp(cr0,cr1,t),
+               sparkl: chestLerp(sr0,sr1,t) };
+    }
+    acc += phDur;
+  }
+  return chestGetState(CTOTAL_MS - 1);
+}
+
+// ── Pixel chest drawer (ox, oy = top-left corner in game-pixel space) ────────
+// pw, ph = width/height of one pixel tile (SP_CHEST uses SCALE=2 px-tiles)
+function drawTreasureChest(ctx, ox, oy, pw, ph, lidH, cracks, sparkles) {
+  const p = CP();
+  const px = pw, py = ph;
+  const clampB = v => Math.min(Math.max((v|0), 0), 7);
+
+  // rivets
+  function rv(cx2, cy2) {
+    ctx.fillStyle = p.rivetD;
+    ctx.fillRect(ox+cx2*px, oy+cy2*py, px, py*0.9);
+    ctx.fillStyle = p.rivet;
+    ctx.fillRect(ox+cx2*px+px*0.2, oy+cy2*py+py*0.15, px*0.6, py*0.3);
+  }
+  rv(0,3); rv(7,3); rv(0,5); rv(7,5);
+
+  // body grows as lid tilts
+  const bodyStart = clampB(4 + 3*(1-lidH));
+  for (let ly = bodyStart; ly <= 7; ly++)
+    for (let lx = 1; lx <= 6; lx++) {
+      ctx.fillStyle = (ly===5||ly===6) ? p.baseH : p.base;
+      if      (ly === 7)                                      ctx.fillStyle = p.baseD;
+      else if (lx===6 && ly < bodyStart+1)                    ctx.fillStyle = p.baseD;
+      ctx.fillRect(ox+lx*px, oy+ly*py, px, py*0.93);
+    }
+
+  if (lidH > 0.4)
+    for (let ly = 5; ly <= 6; ly++)
+      for (let lx = 1; lx <= 6; lx++) {
+        ctx.fillStyle = p.trim;
+        ctx.fillRect(ox+lx*px, oy+ly*py, px, py*0.93);
+      }
+
+  // lid — top half (flips up)
+  const halfSpread = (3 * lidH) | 0;
+  for (let ly = 0; ly <= 3; ly++) {
+    const rowOffY = (3-ly)*halfSpread*py*(lidH<0.8?1:(1-lidH)*5);
+    const ry = oy+ly*py - rowOffY;
+    for (let lx = 0; lx <= 7; lx++) {
+      ctx.fillStyle = ly===0 ? p.baseH : p.base;
+      if (ly===0 && (lx===0||lx===7))
+        { ctx.fillRect(ox+lx*px+(lx===0?px*0.4:0), ry, px*0.6, py*0.93); continue; }
+      ctx.fillRect(ox+lx*px, ry, px, py*0.93);
+    }
+  }
+
+  // lid — bottom half (folds back down)
+  for (let ly = 4; ly <= 7; ly++) {
+    const rowOffY = (ly-4)*halfSpread*py*(lidH<0.8?1:(1-lidH)*5);
+    const ry = oy+ly*py + rowOffY;
+    for (let lx = 0; lx <= 7; lx++) {
+      ctx.fillStyle = ly===7 ? p.baseD : (ly===4 ? p.trim : p.base);
+      if (lx===0||lx===7) ctx.fillStyle = p.trimD;
+      if (ly===4 && lidH<0.5) ctx.fillStyle = p.trimL;
+      ctx.fillRect(ox+lx*px, ry, px, py*0.93);
+    }
+  }
+
+  // lock + keyhole
+  const lockY = oy+4*py;
+  ctx.fillStyle = p.trimL;
+  ctx.fillRect(ox+3*px, lockY, 2*px, py*0.9);
+  ctx.fillStyle = p.baseD;
+  ctx.fillRect(ox+3.5*px, lockY+py*0.35, px*0.5, py*0.5);
+  ctx.fillRect(ox+3.8*px, lockY+py*0.15, px*0.15, py*0.3);
+
+  // cracks
+  if (cracks > 0.01) {
+    ctx.fillStyle = p.baseD; ctx.globalAlpha = cracks;
+    const segs = [
+      [0.5,3.0,0.8,3.2],[1.5,4.0,2.2,4.3],[2.5,5.0,3.6,5.1],
+      [4.2,5.2,5.5,5.5],[5.5,5.0,6.3,5.3],[6.5,3.5,7.0,3.2],
+    ];
+    for (let i = 0; i < segs.length*cracks; i++) {
+      const [x0,y0,x1,y1] = segs[i];
+      const len = Math.sqrt((x1-x0)**2+(y1-y0)**2);
+      for (let s = 0; s < len*cracks; s += 0.2) {
+        const t2 = s/len;
+        ctx.fillRect(ox+(x0+(x1-x0)*t2*1)*px-px*0.2,
+                     oy+(y0+(y1-y0)*t2)*py-py*0.2, px*0.42, py*0.42);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // sparkles + smoke
+  if (sparkles > 0.01) {
+    const { jewel, gemL, gemD } = p;
+    const jColors = [jewel, gemL, p.trim];
+    const pts = [[1.8,5.8],[6.0,5.8],[2.8,5.2],[5.0,5.2],[4,4.8],[4,6.2]];
+    ctx.globalAlpha = sparkles;
+    for (let i2 = 0; i2 < pts.length; i2++) {
+      const [sx,sy] = pts[i2];
+      ctx.fillStyle = jColors[i2%jColors.length];
+      const s = px*1.5;
+      ctx.save(); ctx.translate(ox+sx*px, oy+sy*py); ctx.rotate(Math.PI/4);
+      ctx.fillRect(-s/2,-s/2,s,s); ctx.restore();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(ox+sx*px-px*0.3, oy+sy*py-py*0.3, px*0.62, py*0.62);
+    }
+    ctx.globalAlpha = 1;
+
+    if (sparkles > 0.5) {
+      const smk = p.smk;
+      const sa  = (sparkles-0.5)*2;
+      for (let i2 = 0; i2 < 4; i2++) {
+        const bx = 2.5 + (Math.sin(performance.now()/600+i2*2.1)*0.9+1.5);
+        const by = 5.8 - Math.abs(Math.sin(performance.now()/500+i2))*1.2;
+        ctx.globalAlpha = sa*(0.6-i2*0.12);
+        ctx.fillStyle = smk[i2%smk.length];
+        ctx.fillRect(ox+bx*px-px*0.8, oy+by*py-py*0.8, px*1.6, py*1.6);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function enterIntro(onComplete) {
+  introPhase = IPH.NUM;
+  introTimer = 0;
+  _iFrame    = 0;
+  introOnComplete = onComplete;
+  runIntroLoop();
+}
+
+function runIntroLoop() {
+  if (introPhase === IPH.FINISH) {
+    if (introOnComplete) introOnComplete();
+    return;
+  }
+  stepIntro();
+}
+
+function stepIntro() {
+  if (state !== ST.INTRO) return;
+  introTimer++;
+  ctx.clearRect(0, 0, W, H);
+  drawBackground(); drawSeaweed(); drawOceanFloor();
+  const cx = W / 2 + 4;
+  switch (introPhase) {
+
+  case IPH.NUM: {
+    // 3 → 2 → 1
+    const num = 4 - Math.ceil(introTimer / INTRO_NUM);
+    if (num > 0) {
+      const flashOn  = introTimer % (INTRO_NUM / 2) < INTRO_NUM / 4;
+      const a = flashOn ? 1.0 : 0.0;
+      const y = H / 2;
+      const grad = ctx.createLinearGradient(cx - 80, y - 70, cx + 80, y + 70);
+      grad.addColorStop(0,   '#f0d060');
+      grad.addColorStop(0.5, '#c8a020');
+      grad.addColorStop(1,   '#7a6010');
+      ctx.textAlign    = 'center';
+      ctx.font         = '140px "Pirata One"';
+      ctx.fillStyle    = grad;
+      ctx.shadowColor  = '#c8a020';
+      ctx.shadowBlur   = flashOn ? 28 : 6;
+      // Pirata One 140px renders a clean Arabic '1' with serif foot — no Cinzel hack needed
+      ctx.fillText(num, cx, y);
+      if (flashOn) {
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = '#e8c040';
+        ctx.lineWidth   = 2;
+        ctx.strokeText(num, cx, y);
+        ctx.shadowBlur   = 28;
+      }
+      ctx.shadowBlur   = 0;
+    } else {
+      introPhase = IPH.SPLASH; introTimer = 0;
+    }
+    break;
+  }
+
+  case IPH.SPLASH: {
+    // white flash → fade to transparent
+    const a = Math.max(0, 1 - introTimer / INTRO_BLINK);
+    ctx.fillStyle = `rgba(255,255,255,${a * 0.80})`;
+    ctx.fillRect(0, 0, W, H);
+    if (introTimer >= INTRO_BLINK + 10) {
+      introPhase = IPH.DIVE; introTimer = 0;
+    }
+    break;
+  }
+
+  case IPH.DIVE: {
+    // ── linear descent: surface → floor over INTRO_DIVE_FRAMES ──
+    const frameNum    = introTimer;
+    const t           = Math.min(1, frameNum / INTRO_DIVE_FRAMES);
+    const RAMP_FRAMES = INTRO_DIVE_FRAMES - 23;
+    const tRamp       = Math.min(1, Math.max(0, (frameNum - RAMP_FRAMES) / (INTRO_DIVE_FRAMES - RAMP_FRAMES)));
+    diver.x           = INTRO_CX - tRamp * (INTRO_CX - W * 0.13);
+    diver.y           = INTRO_SURF_Y + t * (INTRO_TARGET_Y - INTRO_SURF_Y);
+
+    // ── surface ripple while diver is in upper water column ──
+    if (diver.y > 0 && diver.y < 60) {
+      const ra = Math.max(0, 0.45 - diver.y / 60 * 0.45);
+      ctx.strokeStyle = `rgba(133,193,233,${ra.toFixed(2)})`;
+      ctx.lineWidth   = 2;
+      ctx.beginPath();
+      ctx.arc(INTRO_CX, 0, 25 + diver.y * 0.6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // ── diver sprite (PAL_DIVER passed directly, no wrapper) ──
+    drawSprite(SP_DIVER, diver.x - SP_DIVER[0].length*SCALE/2 + 4, diver.y, SCALE, PAL_DIVER);
+
+    // ── transition to FINISH after full DIVE duration ──
+    if (introTimer >= INTRO_DIVE) {
+      diver.vy = 0;
+      diver.y  = INTRO_TARGET_Y;
+      diver.x  = W * 0.13;
+      introPhase = IPH.FINISH;
+    }
+    break;
+  } // case IPH.DIVE
+
+  } // /switch
+
+  if (introPhase !== IPH.FINISH) {
+    _iFrame++;
+    requestAnimationFrame(stepIntro);
+  } else {
+    if (!introOnComplete) { console.error('[INTRO] FAIL: introOnComplete is null — nothing to call'); return; }
+    introOnComplete();
+  }
+}
+
+// ═════════════════════════════════════════════════
+//  GAME LOOP
+// ═════════════════════════════════════════════════
+
+const SPAWN_ODDS = [
+  [200, 280], // < 5 coins
+  [160, 220], // < 10
+  [130, 190], // < 15
+  [110, 160], // >= 15
+];
+
+/* ══════════════════════════════════════════════════
+   TOUCH / CANVAS TAP — single tap anywhere during PLAYING
+   toggles swim direction exactly like pressing 'k'.
+
+   Every game frame calls updateDiver() which reads this
+   variable directly (no key-up / key-down flag dance).
+   `touchSeek` is the ONLY mobile-only hook; IDs unchanged. */
+var touchSeek = 0;          /* 0=neutral, 1=UP (hold), -1=DOWN (single tap) — set by touch/mouse */
+
+function updateDiver(dt) {
+  diver.vy += CURR_GRAV;      /* slow current pull */
+
+  /* ── keyboard ─────────────────────────────────── */
+  if (keys['ArrowUp'] || keys['Space'] || keys['KeyJ']) diver.vy = JUMP_FORCE;
+  if (keys['ArrowDown'] || keys['KeyK']) diver.vy = +6.5;
+
+  /* ── touch/mouse hold (mobile / click) ─────────── */
+  if (touchSeek !== 0) {
+    diver.vy = touchSeek > 0 ? JUMP_FORCE : +6.5;   /* 1=up, -1=dive */
+  }
+
+  /* ── apply physics ──────────────────────────────── */
+  diver.vy += GRAVITY;
+  diver.y  += diver.vy;
+  diver.y   = Math.max(-8,        diver.y);
+  diver.y   = Math.min(GROUND_Y - diver.h + 4, diver.y);
+  diver.frame++;
+}
+
+let nextSpawn = 150;
+let nextCoin  = 100;
+
+function nextRange() {
+  const idx = Math.min(score > 8 ? 3 : score > 3 ? 2 : score > 0 ? 1 : 0, 3);
+  const [mn, mx] = SPAWN_ODDS[idx];
+  return mn + Math.random() * (mx - mn);
+}
+
+// ── World scroll offset ─────────────────────────────
+// Everything except the diver scrolls left by `scrollX` pixels/frame.
+// `scrollX` is just `gameSpeed` so everything moves in lock-step.
+let scrollX = 0;
+
+function update() {
+  frame++;
+  updateDiver();
+
+  scrollX = gameSpeed;   // single source of truth for world drift
+  totalDist += scrollX;  // accumulate distance for zone / HUD tracking
+
+  // ── Zone management ──────────────────────────────────────
+  const newZone = zoneIdxAt(totalDist);
+  if (newZone !== zoneIdx) {
+    prevZoneIdx  = zoneIdx;
+    zoneIdx      = newZone;
+    zoneStartPx  = newZone * ZONE_PX;
+    enterZone(newZone);
+    zoneLabelTimer = ZONE_LABEL_DUR;
+  }
+  stepZoneTransition();
+  if (zoneLabelTimer > 0) zoneLabelTimer--;
+
+  // ── Win / 10-km milestone ──────────────────────────────────────
+  if (!winning && totalDist * M_PER_PX >= WIN_METERS) {
+    winning        = true;
+    state          = ST.LOCK;
+    lockStartTime  = performance.now();
+    try { stopMusic(); } catch(e) {}
+    // safeCancel removed — rAF continues so draw() fires
+  }
+
+  // stream / current update
+  updateStream();
+
+  // obstacles — each obstacle has its own speed multiplier (spd)
+  nextSpawn--;
+  if (nextSpawn <= 0)   { spawnObstacle(); nextSpawn = nextRange(); }
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    obstacles[i].x -= obstacles[i].spd * gameSpeed;
+    if (obstacles[i].x < -280) obstacles.splice(i, 1);
+  }
+
+  // collectibles — coins + gems, each scrolling at their own speed
+  spawnCollectible();
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const spd = coins[i].spd ?? 1.0;        // coins without .spd = 1.0 (full scrollX)
+    coins[i].x -= spd * gameSpeed;
+    if (coins[i].x < -80) coins.splice(i, 1);
+  }
+
+  // collision — drift mode: diver fixed left, world scrolls left
+  for (const o of obstacles) {
+    if (diver.x           < o.x + sprMaxLen(o.spr) * o.scale &&   // obstacle body to our right
+        diver.x  + diver.w > o.x &&                               // our body right of obstacle
+        diver.y  + diver.h > o.y + 4 &&
+        diver.y           < o.y + o.spr.length * o.scale) {
+      try { playSfx('crash'); } catch(e) {}
+      safeCancel();
+      document.getElementById('finalScore').textContent = score;
+      state = ST.GAMEOVER;
+      showScreen('gameOverScreen');
+      return;
+    }
+  }
+  for (const c of coins) {
+    if (!c.collected &&
+        diver.x            < c.x + c.w &&
+        diver.x + diver.w   > c.x &&
+        diver.y  + diver.h  > c.y + 4 &&   // top trim (mirrors obstacle check above)
+        diver.y            < c.y + c.h) {
+      c.collected = true;
+      playSfx(c.def.id); score += c.def.v;
+      gameSpeed = BASE_SPEED + Math.floor(score / 4) * 0.22;
+    }
+  }
+
+  // ── Chest update (spawn once per run, ONLY in last zone 9 000–10 000 m, before win threshold)
+  if (!chest && totalDist * M_PER_PX < WIN_METERS) {
+    if (zoneIdx >= CHEST_ZONE && totalDist * M_PER_PX >= 9000) {    // last zone, past 9 km
+      chest = { x: diver.x + diver.w + 4, y: CHEST_Y(), open: false, collected: false, seen: false, t: 0 };
+    }
+  }
+  if (chest && !chest.collected) {
+    // chest scrolls with world until collected
+    if (chest.x > W * 0.62) chest.x -= gameSpeed * 0.90;   // drift down from right
+    // diver collision → open + win
+    if (!chest.open &&
+        diver.x           < chest.x + SP_CHEST[0].length * SCALE &&
+        diver.x + diver.w > chest.x &&
+        diver.y + diver.h > chest.y + 4 &&
+        diver.y           < chest.y + SP_CHEST.length * SCALE) {
+      chest.open  = true; playSfx('chest');
+      chest.t     = 0;
+      chestDrawAnchor = { ax: diver.x, ay: diver.y };  // ← diver's position the split-second chest opened
+      winning     = true;
+      gameSpeed   = 0;           // freeze world
+    }                    // ← closes inner collision-if
+  }                      // ← closes `if (chest && !chest.collected)`
+  if (chest && chest.open) {
+      chest.t++;
+      if (chest.t > 55) {        // ~1 s open display → trigger win screen
+        safeCancel();
+        document.getElementById('finalScore').textContent = score;
+        state = ST.GAMEOVER;
+        showScreen('gameOverScreen');
+      }
+    }
+  
+  // ── Diver breathing bubbles ──────────────────────────────────────────
+  breatheTimer++;
+  if (breatheTimer >= 90) {
+    // emit 3 bubbles over 15 frames (one per frame), then pause 75 frames
+    if ((breatheTimer % 90) < 15 && bubbles.length < BUB_MAX) {
+      for (let i = 0; i < 3; i++) {
+        bubbles.push({
+          x:     diver.x + diver.w * 0.4,
+          y:     diver.y - 6,
+          vx:    -0.8 - Math.random() * 0.6,
+          vy:    -0.4 - Math.random() * 0.6,
+          r:     1.5 + Math.random() * 2,
+          life:  80 + Math.random() * 60,
+          alpha: 0.55
+        });
+      }
+    }
+  }
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i];
+    b.life--;
+    b.x   += b.vx;
+    b.y   += b.vy;
+    b.alpha -= b.alpha / b.life;
+    if (b.life <= 0) bubbles.splice(i, 1);
+  }
+  if (bubbles.length > BUB_MAX) bubbles.length = BUB_MAX;
+
+  // ── Oxygen — refill at surface, drain by depth ──────────────────
+  updateOxygen();    // handles refill, drain, and low-OXY → game-over delay
+  updateDecompression();
+}
+
+// ── Oxygen refill / drain — proportional to depth ──────────────────────────
+function updateOxygen() {
+  if (state !== ST.PLAYING) return;
+
+  const maxDepth = (GROUND_Y - diver.h + 4) - SURFACE_Y;   // px from surface to sea-floor
+  const depthPx  = Math.max(0, diver.y - SURFACE_Y);
+  const depthPct = maxDepth > 0 ? depthPx / maxDepth : 0; // 0 = surface → 1 = sea-floor
+
+  // ── Refill rate depends on zone tier (slower as depth increases) ───────
+  const tier          = ZONE_TIER[zoneIdx];           // current zone tier (0-4)
+  const refillTimeSec = OXY_REFILL_TIERS[tier];       // seconds to refill full at surface
+  const refillRate    = 1 / (refillTimeSec * 60);     // per frame @ 60fps
+  // ───────────────────────────────────────────────────────────────────────
+  const speedFactor     = Math.max(0.5, gameSpeed / BASE_SPEED);  // faster = more burn
+  const drainPerFrame   = depthPct * OXY_FLOOR_DRAIN_PCT * speedFactor;  // speed-scaled drain
+  const full            = Math.max(0, Math.min(1, oxyLvl));  // 0–1  (clamped copy for alarm guard)
+
+  if (diver.y <= SURFACE_Y) {
+    oxyLvl = Math.min(1, oxyLvl + refillRate);             // surface = fast refill
+    if (oxyLvl === 1) oxyDrainTimer = 0;                    // reset on full
+
+  } else if (oxyLvl > 0) {
+    oxyLvl = Math.max(0, oxyLvl - drainPerFrame);           // proportional drain
+  }
+
+  // ── Low-oxygen alarm beeps (fires whenever tank ≤ 10%, OUTSIDE the 0% block) ───
+  if (full <= 0.10 && oxyLvl < 1.0) {
+    oxyAlarmTimer++;
+    if (oxyAlarmTimer >= 30) {
+      oxyAlarmTimer = 0;
+      try { playSfx('oxyAlarm'); } catch(e) {}
+    }
+  }
+
+  // ── Critical 0% → 5-second countdown → game-over (this block stays as-is) ───────
+  if (oxyLvl <= 0) {
+    if (oxyDrainTimer === 0) oxyDrainTimer = 1;   // first zero-crossing — start countdown
+    oxyDrainTimer++;
+    oxyAlarmTimer = 0;                             // reset alarm — stop 10% beeps, clean 5-s critical period
+    if (oxyDrainTimer >= OXY_FRAMES_CRITICAL) {
+      try { playSfx('crash'); } catch(e) {}
+      safeCancel();
+      document.getElementById('finalScore').textContent = score;
+      state = ST.GAMEOVER;
+      showScreen('gameOverScreen');
+      return;
+    }
+  }
+}
+
+// ── Decompression stress — tracks full-screen up/down cycles ─────────────────
+function updateDecompression() {
+  if (state !== ST.PLAYING) return;
+  if (!diver) return;
+
+  const maxDepth  = (GROUND_Y - diver.h + 4) - SURFACE_Y;
+  const depthPct  = maxDepth > 0 ? Math.max(0, diver.y - SURFACE_Y) / maxDepth : 0;
+
+  const nearSurface = depthPct <= DECO_SURFACE_MARGIN;   // top ~15 %
+  const nearBottom  = depthPct >= 1 - DECO_SURFACE_MARGIN; // bottom ~15 %
+
+  // ── detect full-screen traversal cycles ──────────────────────────────────
+  if (decoHalf === 0 && nearBottom) {
+    decoHalf = 1;   // travelled from surface zone to bottom zone
+    decoTouched = 1;
+  } else if (decoHalf === 1 && nearSurface) {
+    // bottom → surface = one FULL cycle
+    decoCyles   = Math.min(2, decoCyles + 1);
+    decoHalf    = 0;
+    decoTouched = 2;
+    decoStillFrames = 0;
+  } else if (decoHalf === 1 && nearBottom && decoTouched >= 2) {
+    // another bottom-touch after a full cycle = second full cycle
+    decoCyles   = Math.min(2, decoCyles + 1);
+    decoTouched = 1;
+    decoStillFrames = 0;
+  }
+
+  // ── "still" detection: minimal vertical movement OR just one small jump ───
+  const vyAbs = Math.abs(diver.vy);
+  if (vyAbs <= 3.0) {
+    decoStillFrames++;
+  } else if (!nearSurface && !nearBottom) {
+    // mid-water transit — not completing a cycle, counts as neutral
+    decoStillFrames++;
+  } else {
+    decoStillFrames = Math.max(0, decoStillFrames - 2);  // slow reset when moving
+  }
+
+  // ── apply cycle stress → immediate jump to target ─────────────────────────
+  const targetStress = decoCyles >= 2 ? 1.0 : (decoCyles >= 1 ? 0.50 : 0.0);
+  if (targetStress > decoStress) {
+    decoStress = Math.min(targetStress, decoStress + 0.04);  // fast ramp-up
+  }
+
+  // ── recovery: stress decays when "still" for > 1 second ───────────────────
+  if (decoStillFrames >= 60 && decoStress > 0) {
+    decoStress = Math.max(0, decoStress - DECO_RECOVERY_RATE);
+    // collapse cycle count as stress drops below thresholds
+    if (decoStress <= 0.10) {
+      decoCyles = 0; decoHalf = 0; decoTouched = 0;
+    } else if (decoStress <= 0.45 && decoCyles >= 2) {
+      decoCyles = 1;
+    }
+  }
+}
+
+// ── Draw OXY tank — filled circle in the bottom bar ─────────────────────────
+function drawOxygenTank() {
+  const full  = Math.max(0, Math.min(1, oxyLvl));   // 0–1
+  const cx    = W * 0.50;
+  const cy    = H - 26;
+
+  ctx.save();
+
+  // ── Circle clip path (radius 18) ──────────────────────────────────────
+  ctx.beginPath();
+  ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+  ctx.clip();
+
+  // ── Oxygen fill — bottom-up inside circle ─────────────────────────────
+  {
+    let fillA   = (0.30 + full * 0.55).toFixed(2);
+    let strokeA = (0.35 + full * 0.45).toFixed(2);
+
+    // ≤ 10% override — red, blinking at 4 Hz (toggle every 15 frames)
+    if (full <= 0.10) {
+      const blinkOn = Math.floor(frame / 15) % 2 === 0;
+      if (blinkOn) {
+        fillA   = '1.0';
+        strokeA = '1.0';
+      } else {
+        fillA   = 'rgba(200,30,30,0.3)';
+        strokeA = 'rgba(200,30,30,0.4)';
+      }
+    }
+
+    ctx.beginPath();
+    ctx.rect(cx - 18, cy + 18 - 36 * Math.max(0, full), 36, 36 * Math.max(0, full));
+    ctx.fillStyle = `rgba(30,144,255,${fillA})`;
+    ctx.fill();
+    ctx.restore();   // undo clip
+  }
+
+  // ── Circle stroke — blue (normal) or red (critical blink) ─────────────
+  {
+    let strokeA = (0.35 + Math.min(1, full) * 0.45).toFixed(2);
+    let strokeCol;
+    if (full <= 0.10) {
+      const blinkOn = Math.floor(frame / 15) % 2 === 0;
+      if (blinkOn) {
+        strokeCol = 'rgba(200,30,30,1)';
+        strokeA   = '1.0';
+      } else {
+        strokeCol = `rgba(200,30,30,${strokeA})`;
+      }
+    } else {
+      strokeCol = `rgba(30,144,255,${strokeA})`;
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth   = 2.5;
+    ctx.stroke();
+  }
+
+  // ── PERCENTAGE text — centred at cx, cy + 4 ───────────────────────────
+  ctx.fillStyle    = 'white';
+  ctx.font         = 'bold 10px "Courier New",monospace';
+  ctx.textAlign    = 'center';
+  ctx.fillText(Math.round(full * 100) + '%', cx, cy + 4);
+}
+
+
+// ── Decompression gauge — half-circle dial next to oxygen tank ──────────────
+function drawDecompressionMeter() {
+  const stress = Math.max(0, Math.min(1, decoStress));
+  const cx     = W * 0.50 + 62;   // right of oxygen tank
+  const cy     = H - 26;
+  const r      = 14;              // radius
+
+  ctx.save();
+
+  // ── dark background track ──────────────────────────────────────────────
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2, Math.PI, 0, false);
+  ctx.strokeStyle = 'rgba(20,20,40,0.50)';
+  ctx.lineWidth   = 5;
+  ctx.stroke();
+
+  const startAngle = Math.PI;
+  const endAngle   = 0;
+  const spread     = startAngle - endAngle;   // π radians (half circle)
+
+  // ── segment 1: green (0 → 0.33) ────────────────────────────────────────
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, startAngle, startAngle - 0.33 * spread, false);
+  ctx.strokeStyle = '#2ecc71';
+  ctx.lineWidth   = 3.5;
+  ctx.stroke();
+
+  // ── segment 2: yellow (0.33 → 0.67) ────────────────────────────────────
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, startAngle - 0.33 * spread, startAngle - 0.67 * spread, false);
+  ctx.strokeStyle = '#f39c12';
+  ctx.lineWidth   = 3.5;
+  ctx.stroke();
+
+  // ── segment 3: red (0.67 → 1.0) ────────────────────────────────────────
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, startAngle - 0.67 * spread, endAngle, false);
+  ctx.strokeStyle = '#e74c3c';
+  ctx.lineWidth   = 3.5;
+  ctx.stroke();
+
+  // ── needle ─────────────────────────────────────────────────────────────
+  const needleAngle = startAngle - stress * spread;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(needleAngle) * (r - 3), cy - Math.sin(needleAngle) * (r - 3));
+  ctx.strokeStyle = 'white';
+  ctx.lineWidth   = 2;
+  ctx.stroke();
+
+  // ── centre dot ─────────────────────────────────────────────────────────
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = 'white';
+  ctx.fill();
+
+  // ── label "DECO" above gauge ───────────────────────────────────────────
+  ctx.fillStyle    = '#aaa';
+  ctx.font         = 'bold 8px "Courier New",monospace';
+  ctx.textAlign    = 'center';
+  ctx.fillText('DECO', cx, cy - 20);
+
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  drawSeaweed();
+  drawOceanFloor();
+  // skip player rendering until diver is initialized (boot frame)
+  if (!diver) return;
+  // zone transition flash sits at the same depth as ocean floor (behind entities)
+  drawZoneFlash();
+  // stream current visible between floor and obstacle layer
+  drawStream();
+  drawObstacles();
+  drawDistanceMeters();   // HUD — bottom bar (distance)
+  drawOxygenTank();       // HUD — oxygen tank (blue circular indicator)
+  drawDecompressionMeter();  // HUD — decompression half-dial
+  drawPoints();   // HUD — bottom bar (score+zone)
+  drawDiver();
+  // diver breathing bubbles
+  for (const b of bubbles) {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, Math.max(0.5, b.r), 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(180,230,255,${Math.max(0, b.alpha).toFixed(2)})`;
+    ctx.fill();
+  }
+  // ── LOCK state: slide-in + treasure-chest opening ────────────────
+  if (state === ST.LOCK) {
+    if (!chest || chest.started === false) {
+      chest = { x:W+120, y:GROUND_Y-40, currX:W+120,
+                t: 0, slideT: 0, slideDone:false, started:true,
+                open:false, collected:false, seen:false };
+    }
+
+    // Phase 1: slide in (first CHESTSLIDE_FRAMES rAF frames)
+    if (!chest.slideDone) {
+      chest.t++;
+      if (chest.t >= CHESTSLIDE_FRAMES) chest.slideDone = true;
+      const pp = chest.t / CHESTSLIDE_FRAMES;
+      chest.currX = W+120 + (W/2 - (W+120)) * (1 - Math.pow(1-pp, 3));
+    }
+
+    // Phase 2: treasure-chest opening animation (slides done → every rAF frame)
+    if (chest.slideDone) {
+      const elapsed = performance.now() - lockStartTime;
+      const cs = chestGetState(elapsed);
+      drawTreasureChest(ctx, chest.x - 80, GROUND_Y - 125, 10, 10,
+                        cs.lidH, cs.cracks, cs.sparkl);
+      if (elapsed >= LOCK_CHEST_MS && !_lockDone) _endLockDeferred();
+    }
+  }
+
+  drawMusicIcon();
+  drawDistanceMeters();   // HUD always on top
+  // zone entry label
+  if (zoneLabelTimer > 0) {
+    const a   = zoneLabelTimer < 30 ? zoneLabelTimer / 30 : 1;
+    ctx.fillStyle = `rgba(255,255,255,${a * 0.95})`;
+    ctx.textAlign = 'center';
+    ctx.font = `bold 26px "Courier New",monospace`;
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 8; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 2;
+    ctx.fillText(ZONES[zoneIdx].label, W / 2, H * 0.11);
+    ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+    ctx.textAlign = 'left';
+  }
+}
+
+let loopID = undefined;   // cancelled with safe-guard before first use
+
+function safeCancel() { if (loopID) cancelAnimationFrame(loopID); loopID = undefined; }
+function startLoop()   { loopID = requestAnimationFrame(loopFn); }
+function loopFn() {                                 
+  if (state !== ST.PLAYING && state !== ST.LOCK) return;
+  try {                                         
+    if (state === ST.PLAYING) update();         
+    draw();                                      
+  }                                              
+  catch (e) { console.error('[DIVER DEAD]', e.message+' STACK:\n'+(e.stack||'no stack')); stopMusic(); state = ST.MENU; showScreen('menuScreen'); }
+  loopID = requestAnimationFrame(loopFn); }
+
+
+// Catch silent startup errors before the first frame starts
+window.addEventListener('error', e => { console.error('[SILENT ERROR]', e.message, 'at', e.filename + ':' + e.lineno); });
+
+// ================ GAME CONTROL ================
+// ═════════════════════════════════════════════════
+//  GAME CONTROL
+// ═════════════════════════════════════════════════
+
+function showScreen(id) {
+  ['menuScreen','introScreen','gameOverScreen','leaderboardScreen']
+    .forEach(s => document.getElementById(s).classList.remove('active'));
+  if (id) document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  // Resolve pending random wetsuit selection (if any) before initialising the game
+  if (_pendingVariant !== null) {
+    _diverVariant = _pendingVariant;
+    applyDiverPalette(_pendingVariant);
+    _suitName = SUIT_NAMES[_pendingVariant];
+    _pendingVariant = null;
+  }
+  score     = 0;
+  gameSpeed = BASE_SPEED;
+  obstacles = [];
+  coins     = [];
+  chest     = null;
+  winning   = false;
+  _lockDone = false;
+  initDiver();
+  safeCancel();
+  showScreen('');
+  state = ST.INTRO;
+  frame = 0;
+
+  // ── Zone reset ───────────────────────────────────────────
+  totalDist      = 0;
+  zoneIdx        = 0;
+  zoneStartPx    = 0;
+  prevZoneIdx    = 0;
+  zoneFlash      = 0;
+  zoneHold       = 0;
+  zoneLabelTimer = 0;
+  ztPhase        = ZT.IDLE;
+  ztTimer        = 0;
+  oxyLvl         = 1;          // start each run with a full tank
+  oxyDrainTimer  = 0;          // no depletion alert on fresh start
+  oxyAlarmTimer  = 0;          // reset alarm so a fresh game starts silent
+  decoStress     = 0;
+  decoCyles      = 0;
+  decoHalf       = 0;
+  decoTouched    = 0;
+  decoStillFrames = 0;
+  nextSpawn      = 150;
+  nextCoin       = 100;
+  applyZoneColors(ZONES[0].col);   // start at Zone 0 colours
+
+  enterIntro(() => {
+    state    = ST.PLAYING;
+    if (musicOn) startMusic();
+    showScreen('');
+    startLoop();
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  WINDOW / SPAWN FIX — cheon's shadow charge
+// ════════════════════════════════════════════════════════════════════════
+function endLockSequence() {
+  safeCancel();
+  endGame();
+}
+
+function _endLockDeferred() {
+  if (_lockDone) return;
+  _lockDone = true;
+  setTimeout(() => endLockSequence(), LOCK_CHEST_MS - 30);
+}
+
+function endGame() {
+  safeCancel(); stopMusic();
+  document.getElementById('finalScore').textContent = score;
+  state = ST.GAMEOVER;
+  showScreen('gameOverScreen');
+}
+
+function submitScore() {
+  const name = document.getElementById('nameInput').value.trim() || 'Anonymous';
+  highScores.push({ name, score, date: Date.now() });
+  highScores.sort((a,b) => b.score - a.score);
+  highScores = highScores.slice(0, 10);
+  localStorage.setItem('driftDive_scores', JSON.stringify(highScores));
+  document.getElementById('nameInput').value = '';
+  showLeaderboard();
+}
+
+function showLeaderboard() {
+  const list = document.getElementById('leaderboardList');
+  list.innerHTML = '';
+  highScores.forEach((e, i) => {
+    const d = document.createElement('div');
+    d.className = 'lb-row';
+    d.textContent = `${i+1}  ${e.name.padEnd(12)}  —  ${e.score}`;
+    list.appendChild(d);
+  });
+  state = ST.LEADERBOARD;
+  showScreen('leaderboardScreen');
+}
+
+// ═════════════════════════════════════════════════
+//  STREAM / CURRENT VISUAL EFFECT
+// ═════════════════════════════════════════════════
+
+function spawnStream() {
+  if (streamParticles.length >= STREAM_MAX) return;
+  // spawn a streak somewhere between diver top and bottom, off-screen right
+  const sy = diver.y + Math.random() * diver.h * 1.4 - diver.h * 0.2;
+  streamParticles.push({
+    x    : W + 20 + Math.random() * 80,   // just off right edge
+    y    : sy,
+    vy   : (Math.random() - 0.3) * 0.6,  // slight downward bias = current
+    life : 1,
+    w    : 10 + Math.random() * 30,       // streak length
+    hue  : 185 + Math.random() * 25,      // cyan-blue range
+  });
+}
+
+function updateStream() {
+  // spawn continuously, the faster the diver is the more feel
+  if (state !== ST.PLAYING) return;
+  spawnStream();
+  for (let i = streamParticles.length - 1; i >= 0; i--) {
+    const s = streamParticles[i];
+    s.x  -= gameSpeed * 1.1 + Math.random() * 0.4;   // a touch faster than scroll
+    s.y  += s.vy + CURR_GRAV;                        // also gets pulled down slightly
+    s.life -= 0.005;
+    if (s.life <= 0 || s.x < -60) streamParticles.splice(i, 1);
+  }
+}
+
+function drawStream() {
+  if (state !== ST.PLAYING) return;
+  ctx.save();
+  for (const s of streamParticles) {
+    ctx.beginPath();
+    ctx.strokeStyle = `hsla(${s.hue},75%,78%,${s.life * 0.55})`;
+    ctx.lineWidth   = 1.5 + Math.random() * 0.5;
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(s.x + s.w * 0.55, s.y);   // tail trails behind (leftward)
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ═════════════════════════════════════════════════
+//  EVENTS
+// ═════════════════════════════════════════════════
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'KeyM') { e.preventDefault(); toggleMusic(); }
+  else if (e.code === 'KeyT' && state === ST.PLAYING) {
+    e.preventDefault();
+    // teleport to the next 1-km boundary in totalDist (px → m → ceil → back to px)
+    var curM   = totalDist * M_PER_PX;
+    var nextKm = Math.ceil(curM / 1000.0) * 1000;
+    if (nextKm > curM) {
+      totalDist            = nextKm / M_PER_PX;
+      zoneIdx              = zoneIdxAt(totalDist);
+      prevZoneIdx          = zoneIdx;
+    }
+  }
+  keys[e.code] = true;
+});
+document.addEventListener('keyup',   e => { keys[e.code] = false; });
+
+/* ── Single tap / click anywhere on canvas during PLAYING:
+     hold finger/finger → continuous upward swim (touchSeek = 1)
+     release → neutral (touchSeek = 0)
+     tap anywhere above surface → dive (touchSeek = -1)                    */
+(function addCanvasTouchToggle() {
+  var c = document.getElementById('gameCanvas');
+  if (!c) return;
+
+  function onHold() {
+    if (state !== ST.PLAYING) return;
+    touchSeek = 1;         /* hold finger → keep swimming upward */
+  }
+  function onRelease() {
+    touchSeek = 0;         /* release → neutral */
+  }
+  function onTap() {        /* quick tap without hold: dive down once */
+    if (state !== ST.PLAYING) return;
+    if (touchSeek === 0) touchSeek = 1;   /* first contact → upward */
+  }
+
+  c.addEventListener('touchstart', e => {
+    if (e.touches.length > 1) return;
+    e.preventDefault();
+    onHold();
+  }, { passive: false });
+
+  c.addEventListener('touchmove', e => {
+    if (e.touches.length > 1) return;
+    e.preventDefault();
+    /* held → keep swimming up */
+    if (state === ST.PLAYING && touchSeek === 0) touchSeek = 1;
+  }, { passive: false });
+
+  c.addEventListener('touchend',   e => { e.preventDefault(); onRelease(); }, { passive: false });
+  c.addEventListener('touchcancel', e => { e.preventDefault(); onRelease(); }, { passive: false });
+  c.addEventListener('mousedown',  onHold);
+  c.addEventListener('mouseup',    onRelease);
+  c.addEventListener('mouseleave', onRelease);
+})();
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('submitScoreBtn').addEventListener('click', submitScore);
+document.getElementById('menuBtn').addEventListener('click', () => { safeCancel(); stopMusic(); state=ST.MENU; showScreen('menuScreen'); });
+document.getElementById('leaderboardMenuBtn').addEventListener('click', showLeaderboard);
+document.getElementById('nameInput').addEventListener('keydown', e => { if(e.key==='Enter') submitScore(); });
+
+// ── Boot ─────────────────────────────────────────
+showScreen('menuScreen');
+draw();   // static pre-game background before any input
+
+// ── Wetsuit swatch click handler ──────────────────────────────
+document.addEventListener('click', function(e) {
+  var sw = e.target.closest('.wetsuit-swatch');
+  if (!sw) return;
+  var idx = parseInt(sw.dataset.pal, 10);
+  if (isNaN(idx)) return;
+  if (idx === 6) {
+    // Random — store choice, but don't apply yet; show placeholder name
+    _pendingVariant = Math.floor(Math.random() * 6);
+    _suitName = '???';
+  } else {
+    // Specific colour — apply immediately, clear any pending random
+    _pendingVariant = null;
+    _diverVariant = idx;
+    applyDiverPalette(idx);
+    _suitName = SUIT_NAMES[idx];
+  }
+  document.querySelectorAll('.wetsuit-swatch').forEach(function(b){
+    b.classList.remove('set');
+  });
+  sw.classList.add('set'); /* Draw once so the palette change is visible.
+     In PLAYING / LOCK: draw() runs every rAF frame anyway — call is a no-op harmlessly.
+     In MENU / INTRO: draw() early-exits or skips diver, so we need one guard.
+     In INTRO: INTRO_timer still active → state === ST.INTRO → draw() skips.
+     Work around: re-render once (skip background/wo checks). */
+  if (idx !== 6) { try { draw(); } catch(ex) {} }
+});
+
+</script>
+
+
+
+</body>
+</html>
+
